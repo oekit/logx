@@ -2,6 +2,12 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [v0.13.0] — 2026-11-29
+
+- refactor(hertzlog)!: 删除 aliases.go 四个 identity 适配函数（#249）——AsHlogLoggerZap/AsHlogLoggerLogrus/AsHlogLoggerSlog/AsHlogLoggerZerolog 全仓 0 调用方（仅 return z 的恒等转发；类型本就直接实现 hlog.FullLogger）。迁移：去掉包装直接 hlog.SetLogger(backend)——godoc 示例已同步教新写法（防 #105 式复制即编译不过）。doc_consistency_test 收紧为禁提 AsHlogLogger。
+
+关联问题单：logx#249。
+
 ## [v0.12.1] — 2026-11-21
 
 - 第三轮设计/缺陷审计（2026-11-21）logx 修复：
