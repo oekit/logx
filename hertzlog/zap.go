@@ -18,7 +18,7 @@
 //	)
 //
 //	ekitzap := hertzcontribzap.NewLogger(hertzcontribzap.WithLogger(zap.NewProduction()))
-//	hertzlog.SetLogger(ekitlogx.AsHlogLoggerZap(ekitzap))
+//	hertzlog.SetLogger(ekitzap)
 //
 // 设计:本子包只做 type alias 透传,业务可读 hertz-contrib 子包
 // 的 WithXxx Option,跟 hertz-contrib 同名 NewLogger 一致。
@@ -41,8 +41,7 @@ func NewZapLogger(opts ...ZapOption) *ZapLogger {
 	return hertzcontribzap.NewLogger(opts...)
 }
 
-// AsHlogLoggerZap(定义于 aliases.go)把 ekit 子包包装的 *ZapLogger 适配成
-// hertz 框架 hlog.FullLogger interface,业务用
-// hlog.SetLogger(AsHlogLoggerZap(zapLogger)) 即可。
-// (ZapLogger 本身已经实现 hlog.FullLogger,直接返回;#105:此处示例曾引用
-// v0.1.7 已删除的旧名 AsHlogLogger,照抄即编译失败)
+// *ZapLogger 直接实现 hertz 框架 hlog.FullLogger,业务用
+// hlog.SetLogger(zapLogger) 即可,无需任何 identity 透传适配函数(该系列
+// 已于死面清理删除——零外部调用方;#105:此处示例曾引用更早删除的旧名,
+// 照抄即编译失败)

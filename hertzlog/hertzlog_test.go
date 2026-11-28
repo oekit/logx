@@ -18,9 +18,9 @@ func TestLogrusLogger_RoutesToHlog(t *testing.T) {
 	l.SetLevel(logrus.InfoLevel)
 	hertzcontriblogrus.NewLogger(hertzcontriblogrus.WithLogger(l))
 	// hlog.SetLogger(hertzcontriblogrus.NewLogger(...)) 是 hertz 的接法;
-	// 我们的 AsHlogLoggerFromLogrus 提供 ekit 风格的 1 行包装。
+	// *LogrusLogger 本身实现 hlog.FullLogger，直接 SetLogger 即可。
 	logger := hertzcontriblogrus.NewLogger(hertzcontriblogrus.WithLogger(l))
-	hlog.SetLogger(AsHlogLoggerLogrus(logger))
+	hlog.SetLogger(logger)
 	defer hlog.SetLogger(hlog.DefaultLogger())
 
 	hlog.Info("ekit-hertzlog-test")
