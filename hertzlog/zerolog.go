@@ -21,7 +21,7 @@ type ZerologOpt = hertzcontribzerolog.Opt
 //
 //	zlog := zerolog.New(os.Stderr).With().Timestamp().Logger()
 //	ekitzlog := hertzlog.NewZerologLogger(zlog)
-//	hlog.SetLogger(hertzlog.AsHlogLoggerZerolog(ekitzlog))
+//	hlog.SetLogger(ekitzlog)
 func NewZerologLogger(log zerolog.Logger, opts ...ZerologOpt) *ZerologLogger {
 	return hertzcontribzerolog.From(log, opts...)
 }

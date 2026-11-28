@@ -49,7 +49,7 @@ func TestLogrusBridge_FullMatrix(t *testing.T) {
 	l.SetOutput(&buf)
 	l.SetLevel(logrus.DebugLevel)
 	bridge := NewLogrusLogger(hertzcontriblogrus.WithLogger(l))
-	exerciseFullLogger(t, AsHlogLoggerLogrus(bridge))
+	exerciseFullLogger(t, bridge)
 	assertContains(t, buf.String(), "logrus")
 }
 
@@ -62,14 +62,14 @@ func TestZapBridge_FullMatrix(t *testing.T) {
 		hertzcontribzap.WithCoreEnc(zapcore.NewConsoleEncoder(zap.NewDevelopmentEncoderConfig())),
 		hertzcontribzap.WithCoreLevel(level),
 	)
-	exerciseFullLogger(t, AsHlogLoggerZap(bridge))
+	exerciseFullLogger(t, bridge)
 	assertContains(t, buf.String(), "zap")
 }
 
 func TestZerologBridge_FullMatrix(t *testing.T) {
 	var buf bytes.Buffer
 	bridge := NewZerologLogger(zerolog.New(&buf).Level(zerolog.DebugLevel))
-	exerciseFullLogger(t, AsHlogLoggerZerolog(bridge))
+	exerciseFullLogger(t, bridge)
 	assertContains(t, buf.String(), "zerolog")
 }
 
@@ -78,20 +78,6 @@ func TestSlogBridge_FullMatrix(t *testing.T) {
 	lvl := new(slog.LevelVar)
 	lvl.Set(slog.LevelDebug)
 	bridge := NewSlogLogger(hertzcontribslog.WithOutput(&buf), hertzcontribslog.WithLevel(lvl))
-	exerciseFullLogger(t, AsHlogLoggerSlog(bridge))
+	exerciseFullLogger(t, bridge)
 	assertContains(t, buf.String(), "slog")
-}
-
-// 旧入口别名保持可用（编译期契约）。
-func TestAliases_Compile(t *testing.T) {
-	var buf bytes.Buffer
-	zl := NewZerologLogger(zerolog.New(&buf))
-	if AsHlogLoggerZerolog(zl) == nil {
-		t.Fatal("zerolog 适配入口不应为 nil")
-	}
-	lg := logrus.New()
-	lg.SetOutput(&buf)
-	if AsHlogLoggerLogrus(NewLogrusLogger(hertzcontriblogrus.WithLogger(lg))) == nil {
-		t.Fatal("logrus 适配入口不应为 nil")
-	}
 }
