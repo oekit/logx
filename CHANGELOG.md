@@ -2,6 +2,10 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [v0.14.0] — 2026-11-30
+
+- - refactor: 新增根包 `BridgeCore` 单源化框架 FullLogger 适配族（#256，2026-11-30 深挖审计）——21 个映射方法（Trace/Notice/Fatal→Debug/Info/Error 全族）+ SetOutput no-op + bridge 文件自注册（SkipCallerFiles caller 归属语义随体内移）；kitexlog.kclogAdapter 收为薄壳（嵌入 Core + Kitex 侧 SetLevel switch + 守卫），此前与 hertz.hlogAdapter 逐字双生 ~90 行×2。hertz 侧切换随 hertz 仓 PR 抬地板。
+
 ## [v0.13.0] — 2026-11-29
 
 - refactor(hertzlog)!: 删除 aliases.go 四个 identity 适配函数（#249）——AsHlogLoggerZap/AsHlogLoggerLogrus/AsHlogLoggerSlog/AsHlogLoggerZerolog 全仓 0 调用方（仅 return z 的恒等转发；类型本就直接实现 hlog.FullLogger）。迁移：去掉包装直接 hlog.SetLogger(backend)——godoc 示例已同步教新写法（防 #105 式复制即编译不过）。doc_consistency_test 收紧为禁提 AsHlogLogger。
