@@ -1,37 +1,28 @@
 package kitexlog
 
 import (
-	"context"
-	"fmt"
-	"io"
-	"runtime"
-	"sync"
-
 	"github.com/cloudwego/kitex/pkg/klog"
 	"github.com/oekit/logx"
 )
 
 // kclogAdapter 将 ekit logx.Logger 适配为 Kitex klog.FullLogger。
 //
-// 映射关系：
+// 映射关系（21 方法 + SetOutput 单源在 logx.BridgeCore，logx#256 收编——
+// 本类型只剩 Kitex 侧的 SetLevel 五档 switch 与接口断言）：
 //   - Trace → Debug（logx 无 Trace 级别）
 //   - Notice → Info（logx 无 Notice 级别）
 //   - Fatal → Error（ekit 不做 os.Exit）
 type kclogAdapter struct {
-	logger logx.Logger
+	*logx.BridgeCore
 }
 
 var _ klog.FullLogger = (*kclogAdapter)(nil)
 
-// registerBridgeFileOnce 把本文件注册为 logx 的内部帧（仅一次）：
-// 适配器方法位于 logx 之外，若不跳过，caller 字段会归属到本文件而非
-// Kitex 框架真实调用方（官方日志文档警告的封装定位失准问题）。
-var registerBridgeFileOnce sync.Once
-
 // NewLogger 将 ekit [logx.Logger] 适配为 Kitex [klog.FullLogger]。
 //
-// 本函数会把自身所在文件注册为 logx 内部帧（logx.SkipCallerFiles），
-// 使经由适配器的框架日志 caller 归属真实调用方；副作用仅此一项。
+// caller 归属：21 个映射方法现居 logx.BridgeCore（bridge.go），其文件经
+// NewBridgeCore 自注册为 logx 内部帧（SkipCallerFiles），经由适配器的框架
+// 日志 caller 归属真实调用方；副作用仅此一项。
 //
 // 使用方式（必须传 slog 实例，不可传 hlog 后端的 Logger）：
 //
@@ -47,67 +38,23 @@ func NewLogger(logger logx.Logger) klog.FullLogger {
 	if logx.IsHlogBacked(logger) {
 		panic("kitexlog.NewLogger: hlog-backed Logger causes infinite recursion; use logx.NewSlogLogger(\"svc\") or logx.UseSlog(\"svc\")")
 	}
-	registerBridgeFileOnce.Do(func() {
-		if _, file, _, ok := runtime.Caller(0); ok {
-			logx.SkipCallerFiles(file)
-		}
-	})
-	return &kclogAdapter{logger: logger}
+	return &kclogAdapter{BridgeCore: logx.NewBridgeCore(logger)}
 }
 
-func (a *kclogAdapter) Trace(v ...any)                  { a.logger.Debug(fmt.Sprint(v...)) }
-func (a *kclogAdapter) Debug(v ...any)                  { a.logger.Debug(fmt.Sprint(v...)) }
-func (a *kclogAdapter) Info(v ...any)                   { a.logger.Info(fmt.Sprint(v...)) }
-func (a *kclogAdapter) Notice(v ...any)                 { a.logger.Info(fmt.Sprint(v...)) }
-func (a *kclogAdapter) Warn(v ...any)                   { a.logger.Warn(fmt.Sprint(v...)) }
-func (a *kclogAdapter) Error(v ...any)                  { a.logger.Error(fmt.Sprint(v...)) }
-func (a *kclogAdapter) Fatal(v ...any)                  { a.logger.Error(fmt.Sprint(v...)) }
-func (a *kclogAdapter) Tracef(format string, v ...any)  { a.logger.Debugf(format, v...) }
-func (a *kclogAdapter) Debugf(format string, v ...any)  { a.logger.Debugf(format, v...) }
-func (a *kclogAdapter) Infof(format string, v ...any)   { a.logger.Infof(format, v...) }
-func (a *kclogAdapter) Noticef(format string, v ...any) { a.logger.Infof(format, v...) }
-func (a *kclogAdapter) Warnf(format string, v ...any)   { a.logger.Warnf(format, v...) }
-func (a *kclogAdapter) Errorf(format string, v ...any)  { a.logger.Errorf(format, v...) }
-func (a *kclogAdapter) Fatalf(format string, v ...any)  { a.logger.Errorf(format, v...) }
-
-func (a *kclogAdapter) CtxTracef(ctx context.Context, format string, v ...any) {
-	a.logger.CtxDebugf(ctx, format, v...)
-}
-func (a *kclogAdapter) CtxDebugf(ctx context.Context, format string, v ...any) {
-	a.logger.CtxDebugf(ctx, format, v...)
-}
-func (a *kclogAdapter) CtxInfof(ctx context.Context, format string, v ...any) {
-	a.logger.CtxInfof(ctx, format, v...)
-}
-func (a *kclogAdapter) CtxNoticef(ctx context.Context, format string, v ...any) {
-	a.logger.CtxInfof(ctx, format, v...)
-}
-func (a *kclogAdapter) CtxWarnf(ctx context.Context, format string, v ...any) {
-	a.logger.CtxWarnf(ctx, format, v...)
-}
-func (a *kclogAdapter) CtxErrorf(ctx context.Context, format string, v ...any) {
-	a.logger.CtxErrorf(ctx, format, v...)
-}
-func (a *kclogAdapter) CtxFatalf(ctx context.Context, format string, v ...any) {
-	a.logger.CtxErrorf(ctx, format, v...)
-}
-
+// SetLevel 按五档 switch 把 klog.Level 映射到 logx.Level（枚举异构，
+// 本侧独有；档位切分与方法级映射一致：Notice → Info）。
 func (a *kclogAdapter) SetLevel(lv klog.Level) {
 	switch {
 	case lv <= klog.LevelDebug:
-		a.logger.SetLevel(logx.LevelDebug)
+		a.SetLogLevel(logx.LevelDebug)
 	case lv <= klog.LevelInfo:
-		a.logger.SetLevel(logx.LevelInfo)
+		a.SetLogLevel(logx.LevelInfo)
 	case lv <= klog.LevelNotice:
 		// 与方法级映射一致：Notice → Info（CtxNoticef → CtxInfof）
-		a.logger.SetLevel(logx.LevelInfo)
+		a.SetLogLevel(logx.LevelInfo)
 	case lv <= klog.LevelWarn:
-		a.logger.SetLevel(logx.LevelWarn)
+		a.SetLogLevel(logx.LevelWarn)
 	default:
-		a.logger.SetLevel(logx.LevelError)
+		a.SetLogLevel(logx.LevelError)
 	}
 }
-
-// SetOutput 有意 no-op：logx.Logger 的输出目标由后端（slog/hlog/std）统一管理，
-// 不暴露 per-logger writer；本方法仅为满足 klog.Control 契约而存在。
-func (a *kclogAdapter) SetOutput(_ io.Writer) {}
