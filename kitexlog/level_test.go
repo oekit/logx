@@ -49,7 +49,7 @@ func TestKclogAdapter_SetLevel_Mapping(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(fmt.Sprintf("klog%d", tc.in), func(t *testing.T) {
 			rec := &recordingLogger{}
-			a := &kclogAdapter{logger: rec}
+			a := &kclogAdapter{BridgeCore: logx.NewBridgeCore(rec)}
 			a.SetLevel(tc.in)
 			if got := rec.current(); got != tc.want {
 				t.Errorf("SetLevel(%d) = logx level %d, want %d", tc.in, got, tc.want)
@@ -62,7 +62,7 @@ func TestKclogAdapter_SetLevel_Mapping(t *testing.T) {
 // SetOutput 有意 no-op（klog.Control 契约要求方法存在）。
 func TestKclogAdapter_SetOutput_NoOp(t *testing.T) {
 	rec := &recordingLogger{}
-	a := &kclogAdapter{logger: rec}
-	a.SetOutput(io.Discard) // 不得 panic
+	a := &kclogAdapter{BridgeCore: logx.NewBridgeCore(rec)}
+	a.SetOutput(io.Discard) // 不得 panic（继承 BridgeCore 的有意 no-op）
 	_ = context.Background()
 }
