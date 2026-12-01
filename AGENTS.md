@@ -33,6 +33,10 @@
 
 ### 生命周期
 - 组件 Close 统一 `Close(ctx) error` 签名 + sync.Once 幂等
+  - 豁免登记：`logx/sink` 的 Sink 接口与三实现（MultiSink/FileSink/RotatingSink）
+    保持 `Close() error` 的 io.Closer 形语义——日志 sink 无阻塞等待面，
+    Close 即时返回；接口签名冻结（升格 `Close(ctx)` 属嵌套模块对外
+    breaking，随主线发版统一节奏处理），豁免依据见 sink/sink.go 接口 doc
 - 应用骨架用 `github.com/oekit/bootstrap/bootstrap.Run`；**userFn 返回即服务结束，
   长驻服务必须 `<-app.Context().Done()` 阻塞**
 

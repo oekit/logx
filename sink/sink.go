@@ -14,6 +14,11 @@ import (
 // Loki/HTTP/OTLP 等)。MultiSink/FileSink/RotatingSink 三个内置实现覆盖
 // 常见生产场景,业务写自定义 sink 时也要实现这 3 个方法。
 //
+// 生命周期口径:本接口的 Close() 是 io.Closer 形语义(无 ctx 参数),有意
+// 保持签名冻结——AGENTS.md 生命周期节「组件 Close 统一 Close(ctx) error」
+// 规则对本包登记豁免:日志 sink 无阻塞等待面,Close 即时返回;升格
+// Close(ctx) error 属嵌套模块对外 breaking 变更,随主线发版统一节奏处理。
+//
 // 官方依据:https://www.cloudwego.io/zh/docs/hertz/tutorials/observability/log/
 // "重定向默认 logger 的输出"段推荐 io.MultiWriter 多输出,本包把
 // fanout / file rotation / 自定义扩展点统一为 Sink interface。
