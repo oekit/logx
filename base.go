@@ -28,6 +28,13 @@ type AtomicLevel struct{ v int32 }
 func (a *AtomicLevel) Load() Level { return Level(atomic.LoadInt32(&a.v)) }
 
 // Store 设置级别（原子写）。运行期调级请优先用 BaseLogger.SetLevel。
+//
+// ⚠️ 代际失效面（#238）：Store 是纯原子写，不递增级别代际——Delegating
+// 的 component 缓存按级别代际失效（bumpLevelGeneration，见 logger.go），
+// 绕过 SetLevel 直接 Store 时组件缓存里拷贝了旧 Level 的派生实例会继续
+// 按旧档过滤（stale）。热路径只做只读 Load；写面统一收敛到 SetLevel 这
+// 一个导出形态（BaseLogger / Delegating / filterLogger 三处写路径各自在
+// 写级别后递增代际）。
 func (a *AtomicLevel) Store(level Level) { atomic.StoreInt32(&a.v, int32(level)) }
 
 // String 实现 fmt.Stringer（对齐 LevelString）。
