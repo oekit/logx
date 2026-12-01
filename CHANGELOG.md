@@ -35,27 +35,19 @@
 
 ## [kitexlog/v0.1.12] — 2026-11-12
 
-- **BREAKING**：BaseLogger.Level 字段改 AtomicLevel 原子存储，ShouldLog/Enabled 热路径免锁——直接读写 .Level 的代码需改 Level.Load()/SetLevel()（#171）。重构清零（2026-11-11 审查批次）：hlog 8 个 Ctx* 方法收敛 emitf + toHlogLevel 单源（#161）；级别闸门抽 levelGate、auditLogger 改接口嵌入（#162）；BaseLogger.Derive 上提派生重建（#164）；std buildPrefix 合并 log/logf 前缀构造（#165）；slog.go 拆 json/caller/audit（#166）；std/hlog 补函数选项构造器 NewStdLoggerWith/NewHlogLoggerWith（#167）；导出 CtxOrBackground，hlog 删本地副本（#168）；WithFilter printf 路径 FilterFunc 未配置时不再双重格式化（#169）；内置 JSON 路径改 append 式编码进 sync.Pool，去 map+反射 Marshal 热路径分配（#170）；NewAuditLogger 拷贝后追加哨兵选项，不再写穿调用方切片（#172）。Go 地板 1.24 → 1.26。
-
-关联问题单：logx#161、logx#162、logx#164、logx#165、logx#166、logx#167、logx#168、logx#169、logx#170、logx#171、logx#172。
+- **适配**：随根模块 logx v0.10.0 的 `BaseLogger.Level`→`AtomicLevel` 同步适配（BaseLogger 属根模块 API，本嵌套模块自身 API 面相对父 tag 无新增迁移；本 tag 随根模块 v0.10.0 同 train 发出，起即为适配后形态；迁移说明见根模块 v0.10.0 小节）。
 
 ## [hertzlog/v0.1.2] — 2026-11-12
 
-- **BREAKING**：BaseLogger.Level 字段改 AtomicLevel 原子存储，ShouldLog/Enabled 热路径免锁——直接读写 .Level 的代码需改 Level.Load()/SetLevel()（#171）。重构清零（2026-11-11 审查批次）：hlog 8 个 Ctx* 方法收敛 emitf + toHlogLevel 单源（#161）；级别闸门抽 levelGate、auditLogger 改接口嵌入（#162）；BaseLogger.Derive 上提派生重建（#164）；std buildPrefix 合并 log/logf 前缀构造（#165）；slog.go 拆 json/caller/audit（#166）；std/hlog 补函数选项构造器 NewStdLoggerWith/NewHlogLoggerWith（#167）；导出 CtxOrBackground，hlog 删本地副本（#168）；WithFilter printf 路径 FilterFunc 未配置时不再双重格式化（#169）；内置 JSON 路径改 append 式编码进 sync.Pool，去 map+反射 Marshal 热路径分配（#170）；NewAuditLogger 拷贝后追加哨兵选项，不再写穿调用方切片（#172）。Go 地板 1.24 → 1.26。
-
-关联问题单：logx#161、logx#162、logx#164、logx#165、logx#166、logx#167、logx#168、logx#169、logx#170、logx#171、logx#172。
+- **适配**：随根模块 logx v0.10.0 的 `BaseLogger.Level`→`AtomicLevel` 同步适配（BaseLogger 属根模块 API，本嵌套模块自身 API 面相对父 tag 无新增迁移；本 tag 随根模块 v0.10.0 同 train 发出，起即为适配后形态；迁移说明见根模块 v0.10.0 小节）。
 
 ## [hlog/v0.1.12] — 2026-11-12
 
-- **BREAKING**：BaseLogger.Level 字段改 AtomicLevel 原子存储，ShouldLog/Enabled 热路径免锁——直接读写 .Level 的代码需改 Level.Load()/SetLevel()（#171）。重构清零（2026-11-11 审查批次）：hlog 8 个 Ctx* 方法收敛 emitf + toHlogLevel 单源（#161）；级别闸门抽 levelGate、auditLogger 改接口嵌入（#162）；BaseLogger.Derive 上提派生重建（#164）；std buildPrefix 合并 log/logf 前缀构造（#165）；slog.go 拆 json/caller/audit（#166）；std/hlog 补函数选项构造器 NewStdLoggerWith/NewHlogLoggerWith（#167）；导出 CtxOrBackground，hlog 删本地副本（#168）；WithFilter printf 路径 FilterFunc 未配置时不再双重格式化（#169）；内置 JSON 路径改 append 式编码进 sync.Pool，去 map+反射 Marshal 热路径分配（#170）；NewAuditLogger 拷贝后追加哨兵选项，不再写穿调用方切片（#172）。Go 地板 1.24 → 1.26。
-
-关联问题单：logx#161、logx#162、logx#164、logx#165、logx#166、logx#167、logx#168、logx#169、logx#170、logx#171、logx#172。
+- **适配**：随根模块 logx v0.10.0 的 `BaseLogger.Level`→`AtomicLevel` 同步适配（BaseLogger 属根模块 API，本嵌套模块自身 API 面相对父 tag 无新增迁移；本 tag 随根模块 v0.10.0 同 train 发出，起即为适配后形态；迁移说明见根模块 v0.10.0 小节）。
 
 ## [sink/v0.1.2] — 2026-11-12
 
-- **BREAKING**：BaseLogger.Level 字段改 AtomicLevel 原子存储，ShouldLog/Enabled 热路径免锁——直接读写 .Level 的代码需改 Level.Load()/SetLevel()（#171）。重构清零（2026-11-11 审查批次）：hlog 8 个 Ctx* 方法收敛 emitf + toHlogLevel 单源（#161）；级别闸门抽 levelGate、auditLogger 改接口嵌入（#162）；BaseLogger.Derive 上提派生重建（#164）；std buildPrefix 合并 log/logf 前缀构造（#165）；slog.go 拆 json/caller/audit（#166）；std/hlog 补函数选项构造器 NewStdLoggerWith/NewHlogLoggerWith（#167）；导出 CtxOrBackground，hlog 删本地副本（#168）；WithFilter printf 路径 FilterFunc 未配置时不再双重格式化（#169）；内置 JSON 路径改 append 式编码进 sync.Pool，去 map+反射 Marshal 热路径分配（#170）；NewAuditLogger 拷贝后追加哨兵选项，不再写穿调用方切片（#172）。Go 地板 1.24 → 1.26。
-
-关联问题单：logx#161、logx#162、logx#164、logx#165、logx#166、logx#167、logx#168、logx#169、logx#170、logx#171、logx#172。
+- **适配**：随根模块 logx v0.10.0 的 `BaseLogger.Level`→`AtomicLevel` 同步适配（BaseLogger 属根模块 API，本嵌套模块自身 API 面相对父 tag 无新增迁移；本 tag 随根模块 v0.10.0 同 train 发出，起即为适配后形态；迁移说明见根模块 v0.10.0 小节）。
 
 ## [v0.10.0] — 2026-11-12
 
