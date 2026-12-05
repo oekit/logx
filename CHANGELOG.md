@@ -2,6 +2,10 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [hertzlog/v0.2.0] — 2026-12-05
+
+- **BREAKING**：删除 aliases.go 四个 identity 适配函数 `AsHlogLoggerLogrus` / `AsHlogLoggerZap` / `AsHlogLoggerZerolog` / `AsHlogLoggerSlog`（#249）——后端类型（LogrusLogger/ZapLogger/ZerologLogger/SlogLogger）自身已实现 hlog.FullLogger，identity 函数纯冗余；迁移：直接传后端类型（零值包装），如 `hlog.FullLogger(zapLogger)` 或直接使用。
+
 ## [v0.14.0] — 2026-11-30
 
 - - refactor: 新增根包 `BridgeCore` 单源化框架 FullLogger 适配族（#256，2026-11-30 深挖审计）——21 个映射方法（Trace/Notice/Fatal→Debug/Info/Error 全族）+ SetOutput no-op + bridge 文件自注册（SkipCallerFiles caller 归属语义随体内移）；kitexlog.kclogAdapter 收为薄壳（嵌入 Core + Kitex 侧 SetLevel switch + 守卫），此前与 hertz.hlogAdapter 逐字双生 ~90 行×2。hertz 侧切换随 hertz 仓 PR 抬地板。
