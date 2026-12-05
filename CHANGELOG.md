@@ -2,6 +2,10 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [kitexlog/v0.1.13] — 2026-12-05
+
+- refactor(kitexlog): 根包 BridgeCore 单源化 hlog/kclog 适配族（logx#256/#257）——桥接核心收敛到根包单源，本包薄适配；对外 API 不变。
+
 ## [sink/v0.1.3] — 2026-12-05
 
 - fix(sink): kv 键归一化 string 快路径 + NewRotatingSink 构造期校验 + NewMultiSink godoc 对齐实现 + 导出格式化函数补测；修复 sink 测试三处 range 转换漏网（CI 编译器拦截）。行为修复，无签名变化。
