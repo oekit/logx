@@ -2,6 +2,10 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [sink/v0.1.3] — 2026-12-05
+
+- fix(sink): kv 键归一化 string 快路径 + NewRotatingSink 构造期校验 + NewMultiSink godoc 对齐实现 + 导出格式化函数补测；修复 sink 测试三处 range 转换漏网（CI 编译器拦截）。行为修复，无签名变化。
+
 ## [hlog/v0.1.13] — 2026-12-05
 
 - fix(hlog): 渲染面脱敏组链双匹配 + hlog 脱敏 helper 收敛 + trace_id 常量化（#229-#231）；组挂载序契约、降级 schema 归一、FilterKey 下沉、JSON 时间戳直写（#192-#195）。行为修复，无签名删除。
