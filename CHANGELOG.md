@@ -2,6 +2,10 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [hlog/v0.1.13] — 2026-12-05
+
+- fix(hlog): 渲染面脱敏组链双匹配 + hlog 脱敏 helper 收敛 + trace_id 常量化（#229-#231）；组挂载序契约、降级 schema 归一、FilterKey 下沉、JSON 时间戳直写（#192-#195）。行为修复，无签名删除。
+
 ## [hertzlog/v0.2.0] — 2026-12-05
 
 - **BREAKING**：删除 aliases.go 四个 identity 适配函数 `AsHlogLoggerLogrus` / `AsHlogLoggerZap` / `AsHlogLoggerZerolog` / `AsHlogLoggerSlog`（#249）——后端类型（LogrusLogger/ZapLogger/ZerologLogger/SlogLogger）自身已实现 hlog.FullLogger，identity 函数纯冗余；迁移：直接传后端类型（零值包装），如 `hlog.FullLogger(zapLogger)` 或直接使用。
