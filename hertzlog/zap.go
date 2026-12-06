@@ -22,6 +22,8 @@
 //
 // 设计:本子包只做 type alias 透传,业务可读 hertz-contrib 子包
 // 的 WithXxx Option,跟 hertz-contrib 同名 NewLogger 一致。
+//
+// 生命周期: Experimental
 package hertzlog
 
 import (

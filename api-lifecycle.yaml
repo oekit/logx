@@ -1,0 +1,63 @@
+# logx API 生命周期清单（根模块）
+#
+# 双面设计（口径与 pkg 的 api-lifecycle.yaml 同源，但**独立成册**）：
+# 本文件既是「声明面」（每个生产包的稳定性分级 + 定级理由，供消费方与 AI
+# 对齐），也是「可执行面」（由 matrix-tools 的门禁脚本逐条校验，违反即红）。
+#
+#   1. 清单里登记的每个包，其**包注释标记**必须与本清单的 level 一致——
+#      「文档里写了但代码里没改」的漂移在门禁处变红；
+#   2. 清单必须覆盖**全部生产包**（新增包不登记 = 门禁报「未登记」）；
+#   3. Deprecated 条目必须给 replacement（完整符号路径），且该符号
+#      必须真实存在——替代指向指到不存在的符号等于没有迁移路径。
+#
+# 为什么清单住本仓、门禁住 matrix-tools：判定逻辑放治理仓（matrix-tools），
+# 本仓只留声明面（清单 + 包注释标记 + docs/api-compat.md），消费方零依赖
+# 不受影响。这是 oekit/oekit 的 BOM 门禁同一套范式：
+# 「判据脚本住在治理仓，本仓只有产物」。
+#
+# 分级判定规则（什么算 breaking，全文见 docs/api-compat.md）：
+#
+#   breaking = 改已有导出符号的签名 / 改可观测语义 / 改默认值 / 删导出符号。
+#   - Experimental：可随时改、删、拆，不承诺任何兼容；升级风险自负。
+#   - Stable：**同一 minor 线内**只允许 additive；跨 minor 需要破坏性变更时，
+#     先走降级流程（降为 Experimental + 公告）再改——**降级是承诺的兑现方式**，
+#     不是违约。
+#   - Deprecated：本身仍按 Stable 兼容，但必须给替代符号与迁移路径；
+#     删除只发生在 minor 版本边界，且 CHANGELOG 必须带 BREAKING 段。
+#
+# 字段口径：
+#   - pkg：包路径（相对仓根；**根包写作 "."**；嵌套包用 / 分隔）。
+#   - level：三档级别之一，必须与该包 package doc 的「// 生命周期: <级别>」标记一致。
+#   - since：**当前级别**的承诺自哪一版起生效。
+#   - reason：定级理由，每条必填——定级是一份承诺，没有理由的承诺无从复核。
+#
+# 纪律：
+#   - 新增生产包 ⇒ 本清单同步登记 + 包注释打标记；
+#   - **定级不靠拍脑袋**：逐包核「实测下游消费方 + 历史 breaking 次数」两把尺，
+#     消费方为零且无承诺的包一律 Experimental——「已上架待取货」的件先标明不
+#     承诺兼容，有下游接手时再转 Stable。
+#
+# ★ 嵌套模块（hertzlog / hlog / kitexlog / sink）**不在本清单里**：
+#   它们各有自己的 go.mod、自己的 module 路径、自己的 tag 线
+#   （hertzlog/v0.x.x、hlog/v0.x.x……）⇒ 它们是**独立模块**，各自独立成册
+#   （各自目录下有一份 api-lifecycle.yaml）。Go 的嵌套模块规则决定了
+#   父模块的 import 图里根本到不了它们——把它们登记进父模块的清单，
+#   等于给不属于本模块的 import 路径写兼容承诺。
+#
+# 「实测消费方」的口径（可复算）：
+#   候选集 = 工作区里所有 git 仓（矩阵内 + 跨 org），逐仓扫 HEAD 源码里
+#   github.com/oekit/logx/<子包> 的 import ⇒ 包级消费面；
+#   计数单位是「消费方仓数」+「import 文件数」，两个数都写进 reason。
+
+
+version: 1
+
+packages:
+  - pkg: .
+    level: Stable
+    since: v0.15.0
+    reason: 日志门面根包（Logger 接口族 + 全局入口 WithService/CtxError 等 + ErrKey 等导出常量）——全矩阵日志面唯一入口，BaseLogger.Level 改 AtomicLevel 原子存储那轮 breaking（#171）已完成对外公告，此后判据面只做窄修复（组挂载序契约、序列化降级补 time 字段等），导出面未再动。实测跨仓消费方 31 个仓（339 处 import；yi-argus-service 165 处、middleware 16 处、bianque-git 14 处、redisx 14 处、oagentkit-queue 13 处）——本仓消费面最大的包。
+  - pkg: internal/logxcallertest
+    level: Experimental
+    since: v0.15.0
+    reason: internal 内部件（caller 提取探针）——Go 可见性规则已挡住外部引用，无对外承诺；登记只为「清单覆盖全部生产包」判据不留暗角。实测跨仓消费方 0 个（仓内自用为主）。

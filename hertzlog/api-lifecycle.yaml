@@ -1,0 +1,30 @@
+# hertzlog API 生命周期清单（嵌套模块，独立成册）
+#
+# 本模块是 logx 仓的**嵌套模块**（自带 go.mod / 自己的 module 路径
+# github.com/oekit/logx/hertzlog / 自己的 tag 线 hertzlog/vX.Y.Z）⇒ 它是**独立模块**，
+# 独立发版、独立承诺面：清单住本模块根目录，门禁按本模块的 go.mod
+# 读 module 路径（replacement 只允许指向本模块内的符号）。
+#
+# 为什么独立成册（matrix-tools#397）：Go 的嵌套模块规则决定了父模块的
+# import 图里根本到不了本模块——把它的包登记进父模块（logx）的清单，
+# 等于给不属于那个模块的 import 路径写兼容承诺。
+#
+# 分级判定规则与 logx 根模块同源（全文见 ../../docs/api-compat.md）：
+#   breaking = 改已有导出符号的签名 / 改可观测语义 / 改默认值 / 删导出符号。
+#   - Experimental：可随时改、删、拆，不承诺任何兼容。
+#   - Stable：同一 minor 线内只允许 additive。
+#   - Deprecated：仍按 Stable 兼容，但必须给 replacement 与移除期限。
+#
+# 字段口径：pkg（相对仓根；根包写 "."）/ level / since / reason（每条必填）。
+#
+# 定级依据：实测下游消费方 + 历史 breaking 次数。
+#   hertz 框架的日志后端桥（logrus/zap/zerolog/slog 四后端）——桥接形态随 hertz 与各后端版本演进，接口面仍在长，实测跨仓消费方 1 个仓（1 处 import；oekit 1 处）。
+
+
+version: 1
+
+packages:
+  - pkg: .
+    level: Experimental
+    since: v0.1.3
+    reason: hertz 框架的日志后端桥（logrus/zap/zerolog/slog 四后端）——桥接形态随 hertz 与各后端版本演进，接口面仍在长，实测跨仓消费方 1 个仓（1 处 import；oekit 1 处）。
