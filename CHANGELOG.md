@@ -2,6 +2,36 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [sink/v0.1.4] — 2026-12-06
+
+- feat(api-lifecycle): 接入 API 生命周期清单——根包 + 4 个嵌套模块（hertzlog / hlog / kitexlog / sink）各自独立成册，逐包定级 + reason；包注释标记  ↔ 清单 level 由门禁强制（新增包未登记 / level 漂移 / 标记缺失即红）；嵌套模块不登记进父清单（Go 嵌套模块规则决定父模块 import 图到不了它们，登记等于给不属于该模块的 import 路径写兼容承诺）；CI 按本仓声明的不可变 SHA（data/matrix_tools_ref）取判据，取源失败可见（matrix-tools#397）
+
+关联问题单：matrix-tools#397。
+
+## [kitexlog/v0.1.14] — 2026-12-06
+
+- feat(api-lifecycle): 接入 API 生命周期清单——根包 + 4 个嵌套模块（hertzlog / hlog / kitexlog / sink）各自独立成册，逐包定级 + reason；包注释标记  ↔ 清单 level 由门禁强制（新增包未登记 / level 漂移 / 标记缺失即红）；嵌套模块不登记进父清单（Go 嵌套模块规则决定父模块 import 图到不了它们，登记等于给不属于该模块的 import 路径写兼容承诺）；CI 按本仓声明的不可变 SHA（data/matrix_tools_ref）取判据，取源失败可见（matrix-tools#397）
+
+关联问题单：matrix-tools#397。
+
+## [hlog/v0.1.14] — 2026-12-06
+
+- feat(api-lifecycle): 接入 API 生命周期清单——根包 + 4 个嵌套模块（hertzlog / hlog / kitexlog / sink）各自独立成册，逐包定级 + reason；包注释标记  ↔ 清单 level 由门禁强制（新增包未登记 / level 漂移 / 标记缺失即红）；嵌套模块不登记进父清单（Go 嵌套模块规则决定父模块 import 图到不了它们，登记等于给不属于该模块的 import 路径写兼容承诺）；CI 按本仓声明的不可变 SHA（data/matrix_tools_ref）取判据，取源失败可见（matrix-tools#397）
+
+关联问题单：matrix-tools#397。
+
+## [hertzlog/v0.2.1] — 2026-12-06
+
+- feat(api-lifecycle): 接入 API 生命周期清单——根包 + 4 个嵌套模块（hertzlog / hlog / kitexlog / sink）各自独立成册，逐包定级 + reason；包注释标记  ↔ 清单 level 由门禁强制（新增包未登记 / level 漂移 / 标记缺失即红）；嵌套模块不登记进父清单（Go 嵌套模块规则决定父模块 import 图到不了它们，登记等于给不属于该模块的 import 路径写兼容承诺）；CI 按本仓声明的不可变 SHA（data/matrix_tools_ref）取判据，取源失败可见（matrix-tools#397）
+
+关联问题单：matrix-tools#397。
+
+## [v0.15.0] — 2026-12-06
+
+- feat(api-lifecycle): 接入 API 生命周期清单——根包 + 4 个嵌套模块（hertzlog / hlog / kitexlog / sink）各自独立成册，逐包定级 + reason；包注释标记  ↔ 清单 level 由门禁强制（新增包未登记 / level 漂移 / 标记缺失即红）；嵌套模块不登记进父清单（Go 嵌套模块规则决定父模块 import 图到不了它们，登记等于给不属于该模块的 import 路径写兼容承诺）；CI 按本仓声明的不可变 SHA（data/matrix_tools_ref）取判据，取源失败可见（matrix-tools#397）
+
+关联问题单：matrix-tools#397。
+
 ## [kitexlog/v0.1.13] — 2026-12-05
 
 - refactor(kitexlog): 根包 BridgeCore 单源化 hlog/kclog 适配族（logx#256/#257）——桥接核心收敛到根包单源，本包薄适配；对外 API 不变。
