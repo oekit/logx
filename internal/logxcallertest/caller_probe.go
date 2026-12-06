@@ -4,6 +4,8 @@
 // "/observability/logx"，会被 callerOutsideLogx 的包名启发式当作内部帧
 // 跳过，无法构造"外部调用方"场景；本包位于 logx 之外，帧可被正常归属。
 // 仅供 logx 测试使用。
+//
+// 生命周期: Experimental
 package logxcallertest
 
 import (

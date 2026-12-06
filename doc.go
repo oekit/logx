@@ -60,4 +60,6 @@
 //
 // 绑定的 ctx 会随 WithService/WithAttrs/WithGroup 传递给子 logger。
 // 显式的 Ctx* 方法仍以传入的 ctx 为准（优先于绑定 ctx）。
+//
+// 生命周期: Stable
 package logx

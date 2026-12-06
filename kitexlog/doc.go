@@ -20,4 +20,6 @@
 // 注意: 将 hlog 后端的 Logger 传入 NewLogger 会导致无限递归
 // （adapter → logx → hlog → adapter），NewLogger 会在检测到 hlog 后端时
 // panic 防御；此场景应使用 logx.NewSlogLogger 或 logx.UseSlog。
+//
+// 生命周期: Experimental
 package kitexlog
