@@ -35,6 +35,10 @@ type slogLogger struct {
 	// WithGroup("a").WithGroup("b") 是嵌套命名空间 a.b，此前单 string 槽位
 	// 静默只留最后一层。
 	groups []string
+	// groupPrefix 是 groups 的平铺前缀缓存（"a.b."，空组为空串）：热路径
+	// 免每行 joinGroups 拼接分配；WithGroup 单调增量维护（追加 "<name>."），
+	// 与 groups 同步复制（clone）。
+	groupPrefix string
 	// attrPrefixes / attrChains 与 Attrs 一一对应（对齐不变量：WithAttrs 是
 	// BaseLogger.Attrs 的唯一追加方，clone 同步拷贝），记录每个持久属性
 	// **挂载时刻**的组前缀快照（#192）：attrPrefixes 是展平前缀（"a.b."，
@@ -105,6 +109,7 @@ func (l *slogLogger) clone() *slogLogger {
 	// 构造后不可变，只拷外层）与脱敏键集（attrMask 只读共享）原样携带。
 	c := &slogLogger{
 		groups:       append([]string(nil), l.groups...),
+		groupPrefix:  l.groupPrefix,
 		attrPrefixes: append([]string(nil), l.attrPrefixes...),
 		attrChains:   append([][]string(nil), l.attrChains...),
 		attrMask:     l.attrMask,
@@ -133,10 +138,7 @@ func (l *slogLogger) WithAttrs(attrs ...Attr) Logger {
 	// 属性施加最终组前缀，WithAttrs 先于 WithGroup 的属性被错误卷入组，
 	// 违反 slog「subsequent attributes」契约（WithGroup godoc：The keys of
 	// all **subsequent** attributes should be qualified by the group）。
-	prefix := ""
-	if len(c.groups) > 0 {
-		prefix = joinGroups(c.groups)
-	}
+	prefix := c.groupPrefix
 	for range attrs {
 		c.attrPrefixes = append(c.attrPrefixes, prefix)
 		c.attrChains = append(c.attrChains, c.groups) // 共享底层切片（构造后不可变）
@@ -184,6 +186,7 @@ func (l *slogLogger) WithGroup(name string) Logger {
 		return c
 	}
 	c.groups = append(c.groups, name)
+	c.groupPrefix += name + "."
 	return c
 }
 
@@ -299,7 +302,7 @@ func (l *slogLogger) emitToHandler(ctx context.Context, level Level, msg string,
 	// FilterKey 时组内裸键 kv 在渲染面同样命中。
 	mask := l.attrMask
 	if mask != nil && len(keysAndValues) > 0 {
-		keysAndValues = MaskKvs(mask, groupsPrefix(l.groups), keysAndValues)
+		keysAndValues = MaskKvs(mask, l.groupPrefix, keysAndValues)
 	}
 
 	// 用户字段（Attr/kv）按**挂载时刻**的组链经 slog.Group 显式包裹（#192）：
@@ -411,7 +414,7 @@ func (l *slogLogger) stampedAttrs() []Attr {
 	if len(l.Attrs) == 0 {
 		return nil
 	}
-	gp := groupsPrefix(l.groups)
+	gp := l.groupPrefix
 	out := make([]Attr, len(l.Attrs))
 	for i, a := range l.Attrs {
 		prefix := attrMountPrefix(i, l.attrPrefixes, gp)
