@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"sync/atomic"
 )
 
@@ -80,6 +81,50 @@ func callerOutsideLogx() string {
 	return caller
 }
 
+// callerPCBufPool 复用栈 PC 缓冲。runtime.Callers 的 []uintptr 入参让调用方
+// 的栈数组逃逸（保守按堆处理）——memprofile 实测每行日志 512B/1 alloc，
+// 池化后归零（缓冲内容是纯 PC 值，无 GC 引用，Put 不清）。
+var callerPCBufPool = sync.Pool{
+	New: func() any {
+		b := make([]uintptr, 64)
+		return &b
+	},
+}
+
+// callerCache 调用点 PC → "file:line" 的格式化缓存。同一进程内 PC 与
+// file:line 一一对应（pclntab 静态），首次解析后恒命中——省掉每行一次的
+// fmt.Sprintf + filepath.Base。copy-on-write + atomic.Pointer：读路径无锁
+// 零分配（map[uintptr]string 查找不装箱），写路径（每调用点一次）低频，
+// 按 CAS 重试收敛。
+var callerCache atomic.Pointer[map[uintptr]string]
+
+// cachedCallerString 取 PC 的 "file:line"：命中缓存直读，未命中格式化一次
+// 并入缓存。并发首写经 CAS 收敛，同 PC 至多重复格式化一次。
+func cachedCallerString(pc uintptr, file string, line int) string {
+	if m := callerCache.Load(); m != nil {
+		if s, ok := (*m)[pc]; ok {
+			return s
+		}
+	}
+	s := fmt.Sprintf("%s:%d", filepath.Base(file), line)
+	for {
+		old := callerCache.Load()
+		var nm map[uintptr]string
+		if old != nil {
+			nm = make(map[uintptr]string, len(*old)+1)
+			for k, v := range *old {
+				nm[k] = v
+			}
+		} else {
+			nm = make(map[uintptr]string, 4)
+		}
+		nm[pc] = s
+		if callerCache.CompareAndSwap(old, &nm) {
+			return s
+		}
+	}
+}
+
 // realCallerOutsideLogx 返回真实调用方的 PC 与 "file:line"。
 // PC 供 slog.Record 使用（Handler 的 AddSource 依赖它），字符串供 JSON 路径的
 // caller 字段使用。判定规则同 callerOutsideLogx。
@@ -89,12 +134,17 @@ func callerOutsideLogx() string {
 // 整体 O(k²)：深栈多层包装下探测成本与整条 json.Marshal 同量级
 // （实测 465-1515ns/op，随栈深恶化）。单遍后无 12 帧上限（#82）：
 // 栈深超过初始缓冲（64 帧）时扩容重取一次。
+// 缓冲经 callerPCBufPool 复用、"file:line" 经 callerCache 复用（memprofile
+// 实测：此前每行 512B 缓冲 + 243B Frames 迭代器 + Sprintf，池化/缓存后仅余
+// Frames 迭代器一次堆分配）。
 func realCallerOutsideLogx() (uintptr, string) {
 	if callerScanProbe != nil {
 		callerScanProbe() // 仅测试构建非 nil（#130 回归钉：快路径不得进入本函数）
 	}
-	var buf [64]uintptr
-	n := runtime.Callers(3, buf[:])
+	bufp := callerPCBufPool.Get().(*[]uintptr)
+	defer callerPCBufPool.Put(bufp)
+	buf := *bufp
+	n := runtime.Callers(3, buf)
 	pcs := buf[:n]
 	if n == len(buf) {
 		// 栈比初始缓冲深（深递归/多层包装，罕见）：扩容重取，保证不因
@@ -112,7 +162,7 @@ func realCallerOutsideLogx() (uintptr, string) {
 			break // 帧耗尽仍未命中
 		}
 		if !frameInsideLogx(frame.Function, frame.File, skipFiles) {
-			return frame.PC, fmt.Sprintf("%s:%d", filepath.Base(frame.File), frame.Line)
+			return frame.PC, cachedCallerString(frame.PC, frame.File, frame.Line)
 		}
 		if !more {
 			break
@@ -157,15 +207,21 @@ func isSkipFile(skipFiles *[]string, file string) bool {
 }
 
 // pcCaller 将单个 PC 解析为 "file:line"（与 realCallerOutsideLogx 的字符串
-// 口径一致）。桥接路径复用 slog 已解析好的调用点（r.PC）时使用。
+// 口径一致）。桥接路径复用 slog 已解析好的调用点（r.PC）时使用。同 PC
+// 复用 callerCache——桥接快路径不再每条记录重复格式化。
 func pcCaller(pc uintptr) string {
 	if pc == 0 {
 		return ""
+	}
+	if m := callerCache.Load(); m != nil {
+		if s, ok := (*m)[pc]; ok {
+			return s
+		}
 	}
 	frames := runtime.CallersFrames([]uintptr{pc})
 	f, _ := frames.Next()
 	if f.File == "" {
 		return ""
 	}
-	return fmt.Sprintf("%s:%d", filepath.Base(f.File), f.Line)
+	return cachedCallerString(pc, f.File, f.Line)
 }

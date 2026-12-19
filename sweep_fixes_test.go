@@ -219,6 +219,36 @@ func TestAppendJSONString_MatchesEncodingJSON(t *testing.T) {
 	}
 }
 
+// TestAppendJSONKey_SegmentedParity 钉住分段键编码（前缀+裸键两段转义）
+// 与整键 json.Marshal 的字节同构——含非法 UTF-8 边角（任一段命中非法字节
+// 时整键回退 json.Marshal 重编，不得出现引号错位或丢段）。
+func TestAppendJSONKey_SegmentedParity(t *testing.T) {
+	corpus := []struct{ prefix, key string }{
+		{"", "plain"},
+		{"http.", "method"},
+		{"g1.g2.", "k"},
+		{"http.", `quote"key`},
+		{"g<1>.", "a&b"},
+		{"组.", "键"},                      // 非 ASCII 段
+		{"http.", "bad\xffutf8"},         // 裸键段非法 UTF-8
+		{"g\x80.", "key"},                // 前缀段非法 UTF-8
+		{"", "invalid utf8: \xff\xfe"},   // 无前缀 + 非法
+		{"a\xffb.", "c\xffd"},            // 两段均非法
+		{"http.", "line sep \u2028 end"}, // U+2028 在裸键段
+		{"line\u2028.", "key"},           // U+2028 在前缀段
+	}
+	for _, c := range corpus {
+		want, err := json.Marshal(c.prefix + c.key)
+		if err != nil {
+			t.Fatalf("corpus marshal: %v", err)
+		}
+		got := string(appendJSONKey(nil, c.prefix, c.key))
+		if got != string(want) {
+			t.Fatalf("appendJSONKey(%q,%q) = %s, want %s", c.prefix, c.key, got, want)
+		}
+	}
+}
+
 // TestAppendJSONValue_ScalarByteParity 钉住标量快路径与 json.Marshal 的
 // 字节同构（含 NaN 报错触发降级的口径）。
 func TestAppendJSONValue_ScalarByteParity(t *testing.T) {

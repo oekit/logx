@@ -42,22 +42,101 @@ var jsonBufPool = sync.Pool{
 	},
 }
 
+// jsonFieldsPool 复用有序字段表；16 槽起步覆盖典型记录（框架字段 + 少量
+// Attr/kv），超出由 append 自然扩容。池化省掉每行一次 make（memprofile 实测
+// 404B/1 alloc，是单条日志最大的单项分配源）。
+var jsonFieldsPool = sync.Pool{
+	New: func() any {
+		f := make([]jsonField, 0, 16)
+		return &f
+	},
+}
+
+// fieldKind 标记 jsonField 的值落在哪个类型槽。kindAny=0：val 兜底
+// （任意值，appendJSONValue 类型 switch），既有位置字面量
+// jsonField{"k", v} 因零值 kind 保持原语义。
+type fieldKind uint8
+
+const (
+	kindAny fieldKind = iota
+	kindStr
+	kindNum
+	kindUint
+	kindBool
+	kindTime
+	kindNil
+)
+
 // jsonField 是内置 JSON 记录的有序字段。
+//
+// 常见标量按 kind 落对应类型槽（str/num/unum/b/ts），省掉 string/time.Time
+// 装箱进 any 的每行堆分配（memprofile 实测 5-6 allocs/op 的大头）；
+// 其余值走 val（kindAny）由 appendJSONValue 兜底，语义与旧实现一致。
+// 键以 (keyPrefix, key) 二元承载：带组 logger 的用户键渲染面免
+// "prefix+key" 拼接分配（appendJSONKey 直写两段），比较/去重同按二元。
 type jsonField struct {
-	key string
-	val any
+	keyPrefix string
+	key       string
+	val       any
+	str       string
+	num       int64
+	unum      uint64
+	ts        time.Time
+	b         bool
+	kind      fieldKind
 }
 
 // setField 落一个字段进有序字段表（map 语义：同键后者覆盖前者，位置保持
-// 首次出现的顺序）。
+// 首次出现的顺序）。键为无前缀全键（框架字段 / _renamed / 测试口径）；
+// 带组前缀的用户键走 setFieldPrefixed。
 func setField(fields []jsonField, key string, v any) []jsonField {
+	return setFieldPrefixed(fields, "", key, v)
+}
+
+// setFieldPrefixed 同 setField，但键以 (组前缀, 裸键) 二元承载——比较、
+// 覆盖、追加都不做 "prefix+key" 拼接。框架字段恒无前缀，与任意前缀的
+// 用户键二元不同名，不会互相覆盖。
+func setFieldPrefixed(fields []jsonField, prefix, key string, v any) []jsonField {
+	nf := jsonField{keyPrefix: prefix, key: key}
+	switch x := v.(type) {
+	case nil:
+		nf.kind = kindNil
+	case string:
+		nf.kind, nf.str = kindStr, x
+	case bool:
+		nf.kind, nf.b = kindBool, x
+	case int:
+		nf.kind, nf.num = kindNum, int64(x)
+	case int8:
+		nf.kind, nf.num = kindNum, int64(x)
+	case int16:
+		nf.kind, nf.num = kindNum, int64(x)
+	case int32:
+		nf.kind, nf.num = kindNum, int64(x)
+	case int64:
+		nf.kind, nf.num = kindNum, x
+	case uint:
+		nf.kind, nf.unum = kindUint, uint64(x)
+	case uint8:
+		nf.kind, nf.unum = kindUint, uint64(x)
+	case uint16:
+		nf.kind, nf.unum = kindUint, uint64(x)
+	case uint32:
+		nf.kind, nf.unum = kindUint, uint64(x)
+	case uint64:
+		nf.kind, nf.unum = kindUint, x
+	case time.Time:
+		nf.kind, nf.ts = kindTime, x
+	default:
+		nf.val = v // kindAny 兜底（json.Marshal）
+	}
 	for i := range fields {
-		if fields[i].key == key {
-			fields[i].val = v
+		if fields[i].keyPrefix == prefix && fields[i].key == key {
+			fields[i] = nf
 			return fields
 		}
 	}
-	return append(fields, jsonField{key: key, val: v})
+	return append(fields, nf)
 }
 
 // setFieldIfAbsent 落一个字段，已存在时保留原值（#100 降级路径的
@@ -84,10 +163,7 @@ func (l *slogLogger) emitBuiltinJSON(ctx context.Context, level Level, msg strin
 	if ts.IsZero() {
 		ts = time.Now()
 	}
-	groupPrefix := ""
-	if len(l.groups) > 0 {
-		groupPrefix = joinGroups(l.groups)
-	}
+	groupPrefix := l.groupPrefix
 	// #194：脱敏键集非空时先对调用 kv 脱敏（命中才拷贝）——字段渲染与降级
 	// rawKv 共用同一份已脱敏 kv，敏感值不得经 rawKv 旁路落盘。logx#229：
 	// kv 键渲染时施加当前组前缀，脱敏按「裸键 + 前缀键」双匹配——配点路径
@@ -98,20 +174,22 @@ func (l *slogLogger) emitBuiltinJSON(ctx context.Context, level Level, msg strin
 
 	bp := jsonBufPool.Get().(*[]byte)
 	buf := (*bp)[:0]
-	fields := make([]jsonField, 0, 6+len(l.Attrs)+len(keysAndValues)/2+1)
+	fp := jsonFieldsPool.Get().(*[]jsonField)
+	fields := (*fp)[:0]
 
 	// 框架字段（固定顺序发布；reservedFields 同步维护）。time 以 time.Time
-	// 直写缓冲（#195：AppendFormat 直写，消除 ts.Format 的中间串分配）。
+	// 直写缓冲（#195：AppendFormat 直写，消除 ts.Format 的中间串分配）；
+	// 标量落类型槽（免装箱）。
 	fields = append(fields,
-		jsonField{"time", ts},
-		jsonField{"level", LevelString(level)},
-		jsonField{"message", msg},
+		jsonField{key: "time", ts: ts, kind: kindTime},
+		jsonField{key: "level", str: LevelString(level), kind: kindStr},
+		jsonField{key: "message", str: msg, kind: kindStr},
 	)
 	if l.Service != "" {
-		fields = append(fields, jsonField{"service", l.Service})
+		fields = append(fields, jsonField{key: "service", str: l.Service, kind: kindStr})
 	}
 	if traceID := ExtractTrace(ctx); traceID != "" {
-		fields = append(fields, jsonField{TraceIDFieldKey, traceID})
+		fields = append(fields, jsonField{key: TraceIDFieldKey, str: traceID, kind: kindStr})
 	}
 	var caller string
 	if pc != 0 {
@@ -120,23 +198,26 @@ func (l *slogLogger) emitBuiltinJSON(ctx context.Context, level Level, msg strin
 		caller = callerOutsideLogx()
 	}
 	if caller != "" {
-		fields = append(fields, jsonField{"caller", caller})
+		fields = append(fields, jsonField{key: "caller", str: caller, kind: kindStr})
 	}
 
 	// 用户字段：WithAttrs 持久属性 + 本次调用的 kv 对；框架字段冲突改名 +
 	// "_renamed" 标记（#68）。冲突判定按**组前缀后的完整键**（历史口径）：
-	// "g.time" 是组内用户键、不撞框架字段；改名落地为 "_key"（不带组前缀，
-	// 与旧实现一致）。#194：持久属性值按下沉键集脱敏（raw 键匹配）。
+	// "g.time" 是组内用户键、不撞框架字段——保留键不含 "."，只有无前缀的
+	// 裸键可能撞 reservedFields，故前缀非空时判定可整体短路。改名落地为
+	// "_key"（不带组前缀，与旧实现一致）。键以 (前缀, 裸键) 二元入表，
+	// 免 "prefix+key" 拼接分配；_renamed 记裸键（改名只在无前缀时发生，
+	// 裸键即完整键）。#194：持久属性值按下沉键集脱敏（raw 键匹配）。
 	var renamed []string
-	put := func(full, rawKey string, v any) {
-		if reservedFields[full] {
-			renamed = append(renamed, full)
-			full = "_" + rawKey // 改名键直接覆盖用户自造的同名 "_" 键（只损失用户数据）
+	put := func(prefix, rawKey string, v any) {
+		if prefix == "" && reservedFields[rawKey] {
+			renamed = append(renamed, rawKey)
+			rawKey = "_" + rawKey // 改名键直接覆盖用户自造的同名 "_" 键（只损失用户数据）
 		}
-		fields = setField(fields, full, v)
+		fields = setFieldPrefixed(fields, prefix, rawKey, v)
 	}
 	for i, a := range l.Attrs {
-		// #192：前缀在挂载时刻已固化；空前缀拼接零分配（runtime 快路径）
+		// #192：前缀在挂载时刻已固化
 		prefix := attrMountPrefix(i, l.attrPrefixes, groupPrefix)
 		v := logValue(a.Value)
 		// #194/logx#229：持久属性按下沉键集脱敏——裸键 + 挂载组前缀键双
@@ -144,15 +225,15 @@ func (l *slogLogger) emitBuiltinJSON(ctx context.Context, level Level, msg strin
 		if l.attrMask != nil && matchMaskKeyScoped(l.attrMask, prefix, a.Key) {
 			v = "***"
 		}
-		put(prefix+a.Key, a.Key, v)
+		put(prefix, a.Key, v)
 	}
 	for i := 0; i+1 < len(keysAndValues); i += 2 {
 		raw := keyString(keysAndValues[i])
-		put(groupPrefix+raw, raw, logValue(keysAndValues[i+1])) // #174 string 键直取
+		put(groupPrefix, raw, logValue(keysAndValues[i+1])) // #174 string 键直取
 	}
 	if len(keysAndValues)%2 == 1 {
 		raw := keyString(keysAndValues[len(keysAndValues)-1])
-		put(groupPrefix+raw, raw, "(MISSING)")
+		put(groupPrefix, raw, "(MISSING)")
 	}
 	if len(renamed) > 0 {
 		fields = setField(fields, "_renamed", renamed)
@@ -169,6 +250,12 @@ func (l *slogLogger) emitBuiltinJSON(ctx context.Context, level Level, msg strin
 	// goroutine 的记录体会插进本条与换行之间 ⇒ JSONL 拼行/空行，下游逐行解析
 	// 静默丢日志。对齐 log.Printf / log/slog JSONHandler 的整行单写纪律。
 	writeStdout(buf)
+	// 归还字段表：先清槽位引用（池里长期持有调用方字符串会拖住 GC），
+	// 再缩回零长入池。clear 是按长度清——用 fields[:cap(fields)] 会误清
+	// 未初始化的容量区，只清已用前缀。
+	clear(fields)
+	*fp = fields[:0]
+	jsonFieldsPool.Put(fp)
 	*bp = buf[:0]
 	jsonBufPool.Put(bp)
 }
@@ -209,15 +296,66 @@ func appendRecordJSON(dst []byte, fields []jsonField) ([]byte, error) {
 		if i > 0 {
 			dst = append(dst, ',')
 		}
-		dst = appendJSONString(dst, f.key)
+		dst = appendJSONKey(dst, f.keyPrefix, f.key)
 		dst = append(dst, ':')
 		var err error
-		dst, err = appendJSONValue(dst, f.val)
+		dst, err = appendJSONFieldValue(dst, f)
 		if err != nil {
 			return dst, err
 		}
 	}
 	return append(dst, '}'), nil
+}
+
+// appendJSONKey 编码一个字段键：开引号 + 前缀 + 裸键 + 闭引号。前缀与裸键
+// 分段转义、同串字面量——JSON 转义逐字符进行，"http."+"method" 与
+// "http.method" 转义结果逐字节相同，键不因拼接产生中间串。
+func appendJSONKey(dst []byte, prefix, key string) []byte {
+	start := len(dst)
+	dst = append(dst, '"')
+	dst, ok := appendJSONEscaped(dst, prefix)
+	if ok {
+		dst, ok = appendJSONEscaped(dst, key)
+	}
+	if !ok {
+		dst = dst[:start]
+		return appendJSONString(dst, prefix+key)
+	}
+	return append(dst, '"')
+}
+
+// appendJSONFieldValue 按字段类型槽编码单个值；kindAny 走 appendJSONValue
+// 兜底（与类型 switch 逐形态同构，复杂值仍单值 json.Marshal）。
+func appendJSONFieldValue(dst []byte, f jsonField) ([]byte, error) {
+	switch f.kind {
+	case kindStr:
+		return appendJSONString(dst, f.str), nil
+	case kindNum:
+		return strconv.AppendInt(dst, f.num, 10), nil
+	case kindUint:
+		return strconv.AppendUint(dst, f.unum, 10), nil
+	case kindBool:
+		if f.b {
+			return append(dst, "true"...), nil
+		}
+		return append(dst, "false"...), nil
+	case kindTime:
+		return appendJSONTimestamp(dst, f.ts), nil
+	case kindNil:
+		return append(dst, "null"...), nil
+	default:
+		return appendJSONValue(dst, f.val)
+	}
+}
+
+// fieldAsString 取字段的字符串形态：kindStr 直读类型槽，kindAny 兜底类型
+// 断言（marshalFallback 的 service/trace_id/caller 提取用）。
+func fieldAsString(f jsonField) (string, bool) {
+	if f.kind == kindStr {
+		return f.str, true
+	}
+	s, ok := f.val.(string)
+	return s, ok
 }
 
 // marshalFallback 渲染序列化失败时的降级记录（#166 自 emitAt 的降级块抽出；
@@ -246,12 +384,15 @@ func marshalFallback(fields []jsonField, ts time.Time, level Level, msg string, 
 	}
 	for _, k := range [...]string{"service", TraceIDFieldKey, "caller"} {
 		for _, f := range fields {
-			if f.key == k {
-				if s, ok := f.val.(string); ok {
-					out = append(out, jsonField{k, s})
-				}
-				break
+			// 框架字段恒无组前缀：带前缀的同名用户键（"g.service"）
+			// 不得误配为框架字段
+			if f.keyPrefix != "" || f.key != k {
+				continue
 			}
+			if s, ok := fieldAsString(f); ok {
+				out = append(out, jsonField{key: k, val: s})
+			}
+			break
 		}
 	}
 	for _, a := range attrs {
@@ -351,8 +492,28 @@ func appendJSONTimestamp(dst []byte, ts time.Time) []byte {
 // 手写快路径不自行规定口径，回退保证与构建工具链的 encoding/json 恒字节
 // 一致。
 func appendJSONString(dst []byte, s string) []byte {
-	const hex = "0123456789abcdef"
+	start := len(dst)
 	dst = append(dst, '"')
+	dst, ok := appendJSONEscaped(dst, s)
+	if !ok {
+		// 非法 UTF-8 回退：整串交 json.Marshal（含引号），撤掉本函数已写内容
+		dst = dst[:start]
+		enc, err := json.Marshal(s)
+		if err != nil { // 字符串序列化不会失败；防御性保底
+			return append(dst, '"')
+		}
+		return append(dst, enc...)
+	}
+	return append(dst, '"')
+}
+
+// appendJSONEscaped 追加 s 的转义体（不含引号），供 appendJSONString 与
+// appendJSONKey（前缀+裸键两段）共用。ok=false 表示命中非法 UTF-8，调用方
+// 须把「整串」交 json.Marshal 重编（该边角的渲染随工具链演进有差异——
+// go1.26 落 \ufffd 转义文本、go1.27 落 U+FFFD 原字符——手写快路径不自行
+// 规定口径，回退保证与构建工具链的 encoding/json 恒字节一致）。
+func appendJSONEscaped(dst []byte, s string) ([]byte, bool) {
+	const hex = "0123456789abcdef"
 	start := 0
 	for i := 0; i < len(s); {
 		if b := s[i]; b < utf8.RuneSelf {
@@ -380,13 +541,8 @@ func appendJSONString(dst []byte, s string) []byte {
 		}
 		r, size := utf8.DecodeRuneInString(s[i:])
 		if r == utf8.RuneError && size == 1 {
-			// 非法 UTF-8：罕见路径，回退 json.Marshal（含外层引号整个重编，
-			// 撤掉本函数已追加的开引号）
-			enc, err := json.Marshal(s)
-			if err != nil { // 字符串序列化不会失败；防御性保底
-				return append(dst, '"')
-			}
-			return append(dst[:len(dst)-1], enc...)
+			// 非法 UTF-8：罕见路径，交调用方整串重编（见函数注释）
+			return dst, false
 		}
 		if r == '\u2028' || r == '\u2029' {
 			dst = append(dst, s[start:i]...)
@@ -401,8 +557,7 @@ func appendJSONString(dst []byte, s string) []byte {
 		}
 		i += size
 	}
-	dst = append(dst, s[start:]...)
-	return append(dst, '"')
+	return append(dst, s[start:]...), true
 }
 
 // reservedFields 是内置 JSON 路径的框架字段名集合（#68/#87）。

@@ -98,10 +98,10 @@ func TestBuiltinJSONRecordKeyOrder(t *testing.T) {
 // 不产生重复键、不重排。
 func TestAppendRecordJSON_PreservesInsertionOrder(t *testing.T) {
 	fields := []jsonField{
-		{"zebra", 1}, {"apple", 2}, {"mango", 3},
+		{key: "zebra", val: 1}, {key: "apple", val: 2}, {key: "mango", val: 3},
 	}
 	fields = setField(fields, "zebra", 9) // 覆盖已有键：位置必须保持首现序
-	fields = append(fields, jsonField{"kiwi", 4})
+	fields = append(fields, jsonField{key: "kiwi", val: 4})
 
 	got, err := appendRecordJSON(nil, fields)
 	if err != nil {
