@@ -117,8 +117,24 @@ func bumpLevelGeneration() { levelGenerationV.Add(1) }
 func init() {
 	l := NewStdLogger("default")
 	// 读取 LOG_LEVEL 环境变量，修复之前只设 hlog 级别的 split-brain
+	warnInvalidLogLevel(os.Getenv("LOG_LEVEL")) // #310：配错留痕（见函数 godoc）
 	l.SetLevel(ParseLogLevelOr(os.Getenv("LOG_LEVEL"), LevelInfo))
 	defaultLoggerV.Store(&l)
+}
+
+// warnInvalidLogLevel 对非空且非法的 LOG_LEVEL 向 stderr 打一行告警（#310）：
+// init 路径经 ParseLogLevelOr 静默退 Info——「想要 ERROR 却全程 INFO」的
+// 配置错误此前零信号，且 init 后环境变量再改也不重读，问题伴随整个进程
+// 生命周期。直接写 stderr、不经 logger：此刻缺省 logger 尚未就位，且告警
+// 本身不能被 LOG_LEVEL 配错连带吞掉。合法值与未配置（空串）均不打扰。
+func warnInvalidLogLevel(v string) {
+	if v == "" {
+		return
+	}
+	if _, err := ParseLogLevel(v); err != nil {
+		fmt.Fprintf(os.Stderr,
+			"logx: invalid LOG_LEVEL %q (want DEBUG/INFO/WARN/ERROR/OFF, case-insensitive), falling back to INFO\n", v)
+	}
 }
 
 // ParseLogLevel 解析级别字符串（DEBUG/INFO/WARN/ERROR/OFF，大小写不敏感）。

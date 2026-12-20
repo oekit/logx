@@ -359,3 +359,35 @@ func TestParseLogLevel_Forms(t *testing.T) {
 		t.Fatalf("Or parsed = %v", got)
 	}
 }
+
+// TestWarnInvalidLogLevel #310：LOG_LEVEL 配错在 init 路径必须向 stderr
+// 打一行告警留痕（ParseLogLevelOr 本身静默退 Info 是设计行为——非 init
+// 构造路径不该被刷屏；init 只此一次，留痕即达意）。合法值与空串不得输出。
+func TestWarnInvalidLogLevel(t *testing.T) {
+	captureStderr := func(v string) string {
+		r, w, err := os.Pipe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		old := os.Stderr
+		os.Stderr = w
+		warnInvalidLogLevel(v)
+		w.Close()
+		os.Stderr = old
+		out, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(out)
+	}
+
+	if got := captureStderr("TYP0"); !strings.Contains(got, "invalid LOG_LEVEL") || !strings.Contains(got, "TYP0") {
+		t.Fatalf("invalid LOG_LEVEL must warn to stderr, got: %q", got)
+	}
+	// 大小写不敏感的合法值与未配置（空串）不得告警。
+	for _, v := range []string{"", "DEBUG", "info", "Warn", "ERROR", "OFF"} {
+		if got := captureStderr(v); got != "" {
+			t.Fatalf("LOG_LEVEL %q must not warn, got: %q", v, got)
+		}
+	}
+}

@@ -84,6 +84,12 @@ func WithStdLevel(level Level) StdOption {
 // NewStdLoggerWith 以函数选项创建 std 后端（#167）：与 NewSlogLogger 同形，
 // 三个后端构造器自此都有函数选项形态（签名面统一）。
 //
+// 缺省输出流为 **stderr**（经 stdWriter 动态委托当前标准库 log 输出目标，
+// log.SetOutput 可重定向；见 stdLogDynamicWriter）——与 slog 后端缺省
+// **stdout**（NewSlogLogger 内置 JSON 路径）不同（#308）：混用/替换后端时
+// 注意收集面随之变化（容器运行时一般两条流都收集，但按流分拣 stdout=业务
+// 日志的部署形态会丢 stderr 半边）。
+//
 // 级别优先级：WithStdLevel 显式选项 > LOG_LEVEL 环境变量 > 默认 LevelInfo
 // （三后端文档口径一致）。
 func NewStdLoggerWith(service string, opts ...StdOption) Logger {
@@ -102,6 +108,8 @@ func NewStdLoggerWith(service string, opts ...StdOption) Logger {
 // 无 level 参数时默认 LevelInfo（与文档及 NewSlogLogger 一致；
 // 原先误用 LevelDebug=iota 零值，见 #11）。
 // 传入 level[0] 可显式指定。
+//
+// 缺省输出流为 stderr（与 slog 后端的 stdout 不同，见 NewStdLoggerWith）。
 func NewStdLogger(service string, level ...Level) Logger {
 	if len(level) == 0 {
 		return NewStdLoggerWith(service)
