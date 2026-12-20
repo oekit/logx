@@ -17,15 +17,15 @@ func TestRotatingSink_RotateAfterClose(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rs.Write([]byte("hello")); err != nil {
-		t.Fatalf("Write: %v", err)
+	if _, werr := rs.Write([]byte("hello")); werr != nil {
+		t.Fatalf("Write: %v", werr)
 	}
 	// Close 前正常透传 lumberjack.Rotate（手动轮转不 panic、不报错）
-	if err := rs.Rotate(); err != nil {
-		t.Fatalf("Rotate before Close: %v", err)
+	if rerr := rs.Rotate(); rerr != nil {
+		t.Fatalf("Rotate before Close: %v", rerr)
 	}
-	if err := rs.Close(); err != nil {
-		t.Fatalf("Close: %v", err)
+	if cerr := rs.Close(); cerr != nil {
+		t.Fatalf("Close: %v", cerr)
 	}
 
 	err = rs.Rotate()

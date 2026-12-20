@@ -183,10 +183,19 @@ func (s *FileSink) Close() error {
 // 官方依据:natefinch/lumberjack 是 Go 生态最成熟的日志轮转库,
 // 0 业务假设(只依赖 sync/atomic)。
 //
+// ⚠️ 缺省(零值)=全保留:WithMaxBackups(0) 不删历史、WithMaxAge(0) 不过期
+// (#309)——只按大小轮转的部署形态磁盘占用无界,必须显式设保留上限。
+// 生产推荐组合(双上限任一触发即清 + 压缩省盘):
+//
+//	WithMaxBackups(7), WithMaxAge(28), WithCompress(true)
+//
+// (保留 7 份历史、最长 28 天、gzip 压缩;数值按日志量与合规要求调整,
+// 但两维都要设——只设其一,另一维度仍无界。)
+//
 // 用法:
 //
 //	rs, err := NewRotatingSink("./logs/app.log", 100 /* MB */,
-//	    WithMaxBackups(7), WithMaxAge(30), WithCompress(true))
+//	    WithMaxBackups(7), WithMaxAge(28), WithCompress(true))
 //	if err != nil {
 //	    return err // basePath 为空 / maxSizeMB<=0 在构造期 fail-fast(#177)
 //	}
@@ -200,12 +209,14 @@ type RotatingSink struct {
 // RotatingOption 配置 RotatingSink。
 type RotatingOption func(*lumberjack.Logger)
 
-// WithMaxBackups 设置保留历史日志文件数(默认 0 = 全部保留)。
+// WithMaxBackups 设置保留历史日志文件数(默认 0 = 全部保留,即磁盘占用
+// 无界——生产必须显式设值,推荐组合见 RotatingSink godoc,#309)。
 func WithMaxBackups(n int) RotatingOption {
 	return func(l *lumberjack.Logger) { l.MaxBackups = n }
 }
 
-// WithMaxAge 设置历史日志保留天数(默认 0 = 不过期)。
+// WithMaxAge 设置历史日志保留天数(默认 0 = 不过期,与 WithMaxBackups(0)
+// 同为「全保留」无界形态——两维都要设,推荐组合见 RotatingSink godoc,#309)。
 func WithMaxAge(days int) RotatingOption {
 	return func(l *lumberjack.Logger) { l.MaxAge = days }
 }
