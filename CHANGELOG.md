@@ -2,6 +2,12 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [v0.16.0] — 2026-12-20
+
+- fix: std/slog 两后端构造器 godoc 互指缺省流差异（std=stderr 委托/slog 内置 JSON=stdout）；RotatingSink godoc 补零值全保留警示与生产推荐组合；LOG_LEVEL 配错经 ParseLogLevelOr 静默退 Info 时向 stderr 打一行告警（warnInvalidLogLevel 可测 helper，静默回退契约不变）（logx#308）
+
+关联问题单：logx#308。
+
 ## [v0.15.1] — 2026-12-10
 
 - docs(api-compat): 根与嵌套清单补单源口径书引用（#288）; ci(governance): matrix_tools_ref 对齐最新判据（#289）
