@@ -32,7 +32,7 @@ func (plainLogger) WithGroup(string) Logger                   { return plainLogg
 func (plainLogger) SetLevel(Level)                            {}
 
 func TestEnabled_StdHonorsLevel(t *testing.T) {
-	l := NewStdLogger("enabled-test", LevelError)
+	l := NewStdLogger("enabled-test", WithStdLevel(LevelError))
 
 	if Enabled(l, LevelError) != true {
 		t.Error("Enabled(Error) 应为 true（level >= LevelError）")
@@ -69,7 +69,7 @@ func TestEnabled_DelegatingPassthrough(t *testing.T) {
 	old := Default()
 	t.Cleanup(func() { SetDefault(old) })
 
-	SetDefault(NewStdLogger("enabled-delegating", LevelError))
+	SetDefault(NewStdLogger("enabled-delegating", WithStdLevel(LevelError)))
 	d := Delegating("enabled-test")
 	if Enabled(d, LevelDebug) != false {
 		t.Error("Delegating 应透传解析目标的级别判定（Debug 被过滤）")
@@ -79,14 +79,14 @@ func TestEnabled_DelegatingPassthrough(t *testing.T) {
 	}
 
 	// 运行期 SetDefault 后跟随新实现
-	SetDefault(NewStdLogger("enabled-delegating-2", LevelDebug))
+	SetDefault(NewStdLogger("enabled-delegating-2", WithStdLevel(LevelDebug)))
 	if Enabled(d, LevelDebug) != true {
 		t.Error("SetDefault 后 Delegating 应跟随新目标的级别判定")
 	}
 }
 
 func TestEnabled_WithServiceSubLoggerKeepsEnabler(t *testing.T) {
-	l := NewStdLogger("enabled-sub", LevelError).WithService("svc")
+	l := NewStdLogger("enabled-sub", WithStdLevel(LevelError)).WithService("svc")
 	if Enabled(l, LevelDebug) != false {
 		t.Error("WithService 子 logger 应保留 Enabled 能力")
 	}
@@ -96,7 +96,7 @@ func TestEnabled_WithServiceSubLoggerKeepsEnabler(t *testing.T) {
 // LevelEnabler——此前未实现，logx.Enabled 恒 true（实测底层 LevelError 时
 // Enabled(Debug) 仍 true），被过滤事件仍付出全部序列化/脱敏成本。
 func TestEnabled_FilterLoggerHonorsLevel(t *testing.T) {
-	l := WithFilter(NewStdLogger("enabled-filter", LevelError), FilterKey("password"))
+	l := WithFilter(NewStdLogger("enabled-filter", WithStdLevel(LevelError)), FilterKey("password"))
 	if Enabled(l, LevelDebug) != false {
 		t.Error("filterLogger 应透传底层级别判定（Debug 被过滤）")
 	}

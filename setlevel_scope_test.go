@@ -9,7 +9,7 @@ import (
 // 实例级的——不再透传共享的 base（base 可能是全局默认或父 logger，
 // 此前 WithFilter 包一层后调 SetLevel 会改掉整棵树的级别）。
 func TestFilter_SetLevel_InstanceScope(t *testing.T) {
-	base := NewStdLogger("filter-setlevel", LevelDebug)
+	base := NewStdLogger("filter-setlevel", WithStdLevel(LevelDebug))
 	f := WithFilter(base, FilterKey("password"))
 
 	f.SetLevel(LevelError)
@@ -39,7 +39,7 @@ func TestFilter_SetLevel_InstanceScope(t *testing.T) {
 
 // TestFilter_SetLevel_DerivedIndependent 钉住 #81：派生子 logger 的下限独立。
 func TestFilter_SetLevel_DerivedIndependent(t *testing.T) {
-	base := NewStdLogger("filter-derived", LevelDebug)
+	base := NewStdLogger("filter-derived", WithStdLevel(LevelDebug))
 	f := WithFilter(base)
 	sub := f.WithService("svc")
 	sub.SetLevel(LevelError)

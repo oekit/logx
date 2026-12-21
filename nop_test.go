@@ -159,7 +159,7 @@ func TestNop_EnabledAlwaysFalse(t *testing.T) {
 // LevelOff 比 LevelError 更高 ⇒ 任何级别都不输出。
 func TestLevelOff_Silent(t *testing.T) {
 	finish := captureAllOutput(t)
-	l := NewStdLogger("svc", LevelOff)
+	l := NewStdLogger("svc", WithStdLevel(LevelOff))
 
 	l.Debug("d")
 	l.Info("i")
@@ -194,7 +194,7 @@ func TestLevelOff_ExistingLevelsUnchanged(t *testing.T) {
 	}
 	// LevelError 仍然会打 error（LevelOff 是新档，不是替换它）。
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelError).Error("boom")
+	NewStdLogger("svc", WithStdLevel(LevelError)).Error("boom")
 	if out := buf.String(); out == "" {
 		t.Fatal("LevelError should still output")
 	}

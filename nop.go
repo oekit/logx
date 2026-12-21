@@ -25,7 +25,7 @@ type nopLogger struct{}
 //
 // 要「保留结构化日志但本进程不落盘」用 LevelOff 档：
 //
-//	logx.NewStdLogger("svc", logx.LevelOff)
+//	logx.NewStdLogger("svc", logx.WithStdLevel(logx.LevelOff))
 func Nop() Logger { return nopLogger{} }
 
 // 结构化风格方法——全部空转。

@@ -29,23 +29,23 @@ func TestToHlogLevel(t *testing.T) {
 	}
 }
 
-// TestNewHlogLoggerWith_LevelPriority 钉住 #167：WithHlogLevel > LOG_LEVEL >
-// Info，与 std/slog 后端的文档口径一致；无参旧形态行为不变。
-func TestNewHlogLoggerWith_LevelPriority(t *testing.T) {
+// TestNewHlogLogger_LevelPriority 钉住 #167：WithHlogLevel > LOG_LEVEL >
+// Info，与 std/slog 后端的文档口径一致。
+func TestNewHlogLogger_LevelPriority(t *testing.T) {
 	t.Setenv("LOG_LEVEL", "WARN")
-	if got := NewHlogLoggerWith("s").(*hlogLogger).Level.Load(); got != logx.LevelWarn {
+	if got := NewHlogLogger("s").(*hlogLogger).Level.Load(); got != logx.LevelWarn {
 		t.Fatalf("LOG_LEVEL should apply: got %v", got)
 	}
-	if got := NewHlogLoggerWith("s", WithHlogLevel(logx.LevelDebug)).(*hlogLogger).Level.Load(); got != logx.LevelDebug {
+	if got := NewHlogLogger("s", WithHlogLevel(logx.LevelDebug)).(*hlogLogger).Level.Load(); got != logx.LevelDebug {
 		t.Fatalf("WithHlogLevel should win over LOG_LEVEL: got %v", got)
 	}
 	t.Setenv("LOG_LEVEL", "")
-	if got := NewHlogLoggerWith("s").(*hlogLogger).Level.Load(); got != logx.LevelInfo {
+	if got := NewHlogLogger("s").(*hlogLogger).Level.Load(); got != logx.LevelInfo {
 		t.Fatalf("default should be Info: got %v", got)
 	}
-	// 旧无参形态照常转发（显式确认 os.Getenv 读取路径未被破坏）
-	if got := NewHlogLogger("s").(*hlogLogger).Level.Load(); got != logx.LevelInfo {
-		t.Fatalf("legacy form must keep working: got %v", got)
+	// 显式级别选项生效（显式确认 os.Getenv 读取路径未被破坏）
+	if got := NewHlogLogger("s", WithHlogLevel(logx.LevelWarn)).(*hlogLogger).Level.Load(); got != logx.LevelWarn {
+		t.Fatalf("WithHlogLevel(LevelWarn) should apply: got %v", got)
 	}
 }
 
@@ -56,7 +56,7 @@ func TestHlogLogger_ExplicitLevelDrivesGlobal(t *testing.T) {
 	hlog.SetOutput(&buf)
 	t.Cleanup(func() { hlog.SetLogger(hlog.DefaultLogger()) })
 
-	l := NewHlogLoggerWith("svc-opt", WithHlogLevel(logx.LevelWarn))
+	l := NewHlogLogger("svc-opt", WithHlogLevel(logx.LevelWarn))
 	l.Info("must-be-filtered-by-global-warn")
 	hlog.CtxInfof(context.Background(), "GLOBAL-INFO-MUST-BE-FILTERED")
 	hlog.CtxWarnf(context.Background(), "GLOBAL-WARN-MUST-PASS")

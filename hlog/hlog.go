@@ -56,22 +56,15 @@ func WithHlogLevel(level logx.Level) HlogOption {
 	return func(l *hlogLogger) { l.Level.Store(level) }
 }
 
-// NewHlogLogger 创建带 service name 的 hlog Logger。
+// NewHlogLogger 创建带 service name 的 hlog Logger（#167，与 NewSlogLogger 同形）。
+//
 // 实例级别读 LOG_LEVEL 环境变量（#66，缺省 LevelInfo）——此前实例级别硬编码
 // LevelInfo：LOG_LEVEL=DEBUG 下 Debug 被实例 ShouldLog 拦截、=OFF 下 Info 照打，
 // README/doc/AGENTS 三处「LOG_LEVEL 统一控制所有后端」的承诺双双落空。
 //
-// #167：需要显式级别参数时用 NewHlogLoggerWith(service, WithHlogLevel(...))
-// ——三个后端构造器自此都有函数选项形态。
-func NewHlogLogger(service string) logx.Logger {
-	return NewHlogLoggerWith(service)
-}
-
-// NewHlogLoggerWith 以函数选项创建 hlog 后端（#167，与 NewSlogLogger 同形）。
-//
 // 级别优先级：WithHlogLevel 显式选项 > LOG_LEVEL 环境变量 > 默认 LevelInfo
 // （三后端文档口径一致）。
-func NewHlogLoggerWith(service string, opts ...HlogOption) logx.Logger {
+func NewHlogLogger(service string, opts ...HlogOption) logx.Logger {
 	l := &hlogLogger{BaseLogger: logx.NewBaseLogger(service,
 		logx.ParseLogLevelOr(os.Getenv("LOG_LEVEL"), logx.LevelInfo))}
 	for _, opt := range opts {

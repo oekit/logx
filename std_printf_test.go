@@ -21,7 +21,7 @@ var ownTS = regexp.MustCompile(`\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}`)
 // 不带，字段面按方法族分裂。
 func TestStdLogger_PrintfKeepsAttrs(t *testing.T) {
 	buf := captureStderr(t)
-	l := NewStdLogger("svc", LevelDebug).WithAttrs(
+	l := NewStdLogger("svc", WithStdLevel(LevelDebug)).WithAttrs(
 		Attr{Key: "request_id", Value: "r-42"},
 		Attr{Key: "persist", Value: "P"},
 	)
@@ -45,7 +45,7 @@ func TestStdLogger_PrintfKeepsAttrs(t *testing.T) {
 // TestStdLogger_CtxPrintfKeepsAttrs 钉住 #77 的 Ctx*f 面：CtxInfof 同样带属性。
 func TestStdLogger_CtxPrintfKeepsAttrs(t *testing.T) {
 	buf := captureStderr(t)
-	l := NewStdLogger("svc", LevelDebug).WithAttrs(Attr{Key: "request_id", Value: "r-42"})
+	l := NewStdLogger("svc", WithStdLevel(LevelDebug)).WithAttrs(Attr{Key: "request_id", Value: "r-42"})
 	l.CtxWarnf(t.Context(), "ctx-printf %s", "msg")
 
 	if out := buf.String(); !strings.Contains(out, "request_id=r-42") || !strings.Contains(out, "ctx-printf msg") {
@@ -57,7 +57,7 @@ func TestStdLogger_CtxPrintfKeepsAttrs(t *testing.T) {
 // 行首不得再叠包级 log.Printf 的 LstdFlags 秒级时间戳（双时间戳）。
 func TestStdLogger_SingleTimestamp(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelDebug).Infof("ts-check")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Infof("ts-check")
 
 	out := buf.String()
 	if lstdFlagsTS.MatchString(out) {
@@ -76,7 +76,7 @@ func TestStdLogger_SingleTimestamp(t *testing.T) {
 // 输出不产生尾部空白。
 func TestStdLogger_NoAttrsPrintfNoTrailingSpace(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelDebug).Infof("clean")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Infof("clean")
 
 	out := buf.String()
 	if out == "" {
@@ -95,7 +95,7 @@ func TestGlobalShortcuts_RouteToDefault(t *testing.T) {
 	buf := captureStderr(t)
 	prev := Default()
 	t.Cleanup(func() { SetDefault(prev) })
-	SetDefault(NewStdLogger("shortcut-svc", LevelDebug))
+	SetDefault(NewStdLogger("shortcut-svc", WithStdLevel(LevelDebug)))
 
 	WithService("svc-x").Error("shortcut")
 	WithCtx(t.Context()).Warn("withctx")
@@ -123,7 +123,7 @@ func TestStdLogger_SetOutputInterception(t *testing.T) {
 	log.SetOutput(&buf)
 	t.Cleanup(func() { log.SetOutput(prev) })
 
-	NewStdLogger("svc", LevelDebug).Warnf("intercept-me")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Warnf("intercept-me")
 
 	out := buf.String()
 	if !strings.Contains(out, "intercept-me") {

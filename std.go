@@ -81,8 +81,10 @@ func WithStdLevel(level Level) StdOption {
 	return func(l *stdLogger) { l.Level.Store(level) }
 }
 
-// NewStdLoggerWith 以函数选项创建 std 后端（#167）：与 NewSlogLogger 同形，
-// 三个后端构造器自此都有函数选项形态（签名面统一）。
+// NewStdLogger 以函数选项创建标准库实现的 Logger（#167，与 NewSlogLogger 同形）。
+//
+// 无显式级别选项时读 LOG_LEVEL 环境变量，缺省 LevelInfo（与文档及
+// NewSlogLogger 一致；原先误用 LevelDebug=iota 零值，见 #11）。
 //
 // 缺省输出流为 **stderr**（经 stdWriter 动态委托当前标准库 log 输出目标，
 // log.SetOutput 可重定向；见 stdLogDynamicWriter）——与 slog 后端缺省
@@ -92,7 +94,7 @@ func WithStdLevel(level Level) StdOption {
 //
 // 级别优先级：WithStdLevel 显式选项 > LOG_LEVEL 环境变量 > 默认 LevelInfo
 // （三后端文档口径一致）。
-func NewStdLoggerWith(service string, opts ...StdOption) Logger {
+func NewStdLogger(service string, opts ...StdOption) Logger {
 	l := &stdLogger{BaseLogger: NewBaseLogger(service,
 		ParseLogLevelOr(os.Getenv("LOG_LEVEL"), LevelInfo))} // #66：对齐 init 默认实例与 slog 后端
 	for _, opt := range opts {
@@ -101,20 +103,6 @@ func NewStdLoggerWith(service string, opts ...StdOption) Logger {
 		}
 	}
 	return l
-}
-
-// NewStdLogger 创建标准库实现的 Logger（variadic 兼容形态，#167：内部转发
-// NewStdLoggerWith，既有调用不受影响）。
-// 无 level 参数时默认 LevelInfo（与文档及 NewSlogLogger 一致；
-// 原先误用 LevelDebug=iota 零值，见 #11）。
-// 传入 level[0] 可显式指定。
-//
-// 缺省输出流为 stderr（与 slog 后端的 stdout 不同，见 NewStdLoggerWith）。
-func NewStdLogger(service string, level ...Level) Logger {
-	if len(level) == 0 {
-		return NewStdLoggerWith(service)
-	}
-	return NewStdLoggerWith(service, WithStdLevel(level[0]))
 }
 
 func (l *stdLogger) withBase(apply func(cp *BaseLogger)) Logger {

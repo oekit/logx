@@ -49,7 +49,7 @@ func TestStdLogger_WithAttrsRendered(t *testing.T) {
 // TestStdLogger_Debug covers the Debug structured-style method.
 func TestStdLogger_Debug(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelDebug).Debug("debug-msg", "k", "v")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Debug("debug-msg", "k", "v")
 	out := buf.String()
 	if !strings.Contains(out, "[DEBUG]") {
 		t.Errorf("expected [DEBUG] in output, got: %s", out)
@@ -67,7 +67,7 @@ func TestStdLogger_Debug(t *testing.T) {
 // this verifies the message-only path.)
 func TestStdLogger_Info(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelDebug).Info("info-msg")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Info("info-msg")
 	if !strings.Contains(buf.String(), "info-msg") {
 		t.Errorf("expected info-msg in output, got: %s", buf.String())
 	}
@@ -76,7 +76,7 @@ func TestStdLogger_Info(t *testing.T) {
 // TestStdLogger_Warn covers the Warn structured-style method.
 func TestStdLogger_Warn(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelDebug).Warn("warn-msg", "code", 42)
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Warn("warn-msg", "code", 42)
 	out := buf.String()
 	if !strings.Contains(out, "[WARN]") {
 		t.Errorf("expected [WARN] in output, got: %s", out)
@@ -92,7 +92,7 @@ func TestStdLogger_Warn(t *testing.T) {
 // TestStdLogger_Error covers the Error structured-style method.
 func TestStdLogger_Error(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelDebug).Error("err-msg", "err", "boom")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Error("err-msg", "err", "boom")
 	out := buf.String()
 	if !strings.Contains(out, "[ERROR]") {
 		t.Errorf("expected [ERROR] in output, got: %s", out)
@@ -105,7 +105,7 @@ func TestStdLogger_Error(t *testing.T) {
 // TestStdLogger_Debugf covers the printf-style Debug.
 func TestStdLogger_Debugf(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelDebug).Debugf("hello %s, %d", "world", 7)
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Debugf("hello %s, %d", "world", 7)
 	out := buf.String()
 	if !strings.Contains(out, "hello world, 7") {
 		t.Errorf("expected formatted message, got: %s", out)
@@ -115,7 +115,7 @@ func TestStdLogger_Debugf(t *testing.T) {
 // TestStdLogger_Infof covers the printf-style Info.
 func TestStdLogger_Infof(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelDebug).Infof("hello %s", "world")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Infof("hello %s", "world")
 	if !strings.Contains(buf.String(), "hello world") {
 		t.Errorf("expected formatted message, got: %s", buf.String())
 	}
@@ -124,7 +124,7 @@ func TestStdLogger_Infof(t *testing.T) {
 // TestStdLogger_Warnf covers the printf-style Warn.
 func TestStdLogger_Warnf(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelDebug).Warnf("warn %s", "msg")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Warnf("warn %s", "msg")
 	if !strings.Contains(buf.String(), "warn msg") {
 		t.Errorf("expected formatted message, got: %s", buf.String())
 	}
@@ -133,7 +133,7 @@ func TestStdLogger_Warnf(t *testing.T) {
 // TestStdLogger_Errorf covers the printf-style Error.
 func TestStdLogger_Errorf(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelDebug).Errorf("err %s", "boom")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Errorf("err %s", "boom")
 	if !strings.Contains(buf.String(), "err boom") {
 		t.Errorf("expected formatted message, got: %s", buf.String())
 	}
@@ -148,7 +148,7 @@ func TestStdLogger_CtxDebug(t *testing.T) {
 	buf := captureStderr(t)
 
 	ctx := withTestTrace(context.Background(), "t-cd")
-	NewStdLogger("svc", LevelDebug).CtxDebug(ctx, "cd-msg")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).CtxDebug(ctx, "cd-msg")
 	out := buf.String()
 	if !strings.Contains(out, "[DEBUG]") {
 		t.Errorf("expected [DEBUG], got: %s", out)
@@ -165,7 +165,7 @@ func TestStdLogger_CtxInfo(t *testing.T) {
 	buf := captureStderr(t)
 
 	ctx := withTestTrace(context.Background(), "t-ci")
-	NewStdLogger("svc", LevelDebug).CtxInfo(ctx, "ci-msg", "k", "v")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).CtxInfo(ctx, "ci-msg", "k", "v")
 	out := buf.String()
 	if !strings.Contains(out, "[INFO]") {
 		t.Errorf("expected [INFO], got: %s", out)
@@ -185,7 +185,7 @@ func TestStdLogger_CtxWarn(t *testing.T) {
 	buf := captureStderr(t)
 
 	ctx := withTestTrace(context.Background(), "t-cw")
-	NewStdLogger("svc", LevelDebug).CtxWarn(ctx, "cw-msg")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).CtxWarn(ctx, "cw-msg")
 	out := buf.String()
 	if !strings.Contains(out, "[WARN]") {
 		t.Errorf("expected [WARN], got: %s", out)
@@ -202,7 +202,7 @@ func TestStdLogger_CtxError(t *testing.T) {
 	buf := captureStderr(t)
 
 	ctx := withTestTrace(context.Background(), "t-ce")
-	NewStdLogger("svc", LevelDebug).CtxError(ctx, "ce-msg")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).CtxError(ctx, "ce-msg")
 	out := buf.String()
 	if !strings.Contains(out, "[ERROR]") {
 		t.Errorf("expected [ERROR], got: %s", out)
@@ -219,7 +219,7 @@ func TestStdLogger_CtxDebugf(t *testing.T) {
 	buf := captureStderr(t)
 
 	ctx := withTestTrace(context.Background(), "t-cdf")
-	NewStdLogger("svc", LevelDebug).CtxDebugf(ctx, "cdf %s", "msg")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).CtxDebugf(ctx, "cdf %s", "msg")
 	out := buf.String()
 	if !strings.Contains(out, "[DEBUG]") {
 		t.Errorf("expected [DEBUG], got: %s", out)
@@ -236,7 +236,7 @@ func TestStdLogger_CtxInfof(t *testing.T) {
 	buf := captureStderr(t)
 
 	ctx := withTestTrace(context.Background(), "t-cif")
-	NewStdLogger("svc", LevelDebug).CtxInfof(ctx, "cif %s", "msg")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).CtxInfof(ctx, "cif %s", "msg")
 	out := buf.String()
 	if !strings.Contains(out, "[INFO]") {
 		t.Errorf("expected [INFO], got: %s", out)
@@ -253,7 +253,7 @@ func TestStdLogger_CtxWarnf(t *testing.T) {
 	buf := captureStderr(t)
 
 	ctx := withTestTrace(context.Background(), "t-cwf")
-	NewStdLogger("svc", LevelDebug).CtxWarnf(ctx, "cwf %s", "msg")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).CtxWarnf(ctx, "cwf %s", "msg")
 	out := buf.String()
 	if !strings.Contains(out, "[WARN]") {
 		t.Errorf("expected [WARN], got: %s", out)
@@ -270,7 +270,7 @@ func TestStdLogger_CtxErrorf(t *testing.T) {
 	buf := captureStderr(t)
 
 	ctx := withTestTrace(context.Background(), "t-cef")
-	NewStdLogger("svc", LevelDebug).CtxErrorf(ctx, "cef %s", "msg")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).CtxErrorf(ctx, "cef %s", "msg")
 	out := buf.String()
 	if !strings.Contains(out, "[ERROR]") {
 		t.Errorf("expected [ERROR], got: %s", out)
@@ -285,7 +285,7 @@ func TestStdLogger_CtxErrorf(t *testing.T) {
 // TestStdLogger_SetLevel covers the SetLevel runtime API and the
 // ShouldLog filter.
 func TestStdLogger_SetLevel(t *testing.T) {
-	l := NewStdLogger("svc", LevelDebug).(*stdLogger)
+	l := NewStdLogger("svc", WithStdLevel(LevelDebug)).(*stdLogger)
 	l.SetLevel(LevelError)
 	if l.ShouldLog(LevelDebug) {
 		t.Error("expected Debug to be filtered at Error level")
@@ -321,7 +321,7 @@ func TestStdLogger_Prefix_WithService(t *testing.T) {
 // no format args (just a static string).
 func TestStdLogger_logf_Empty(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelDebug).Debugf("static-msg")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Debugf("static-msg")
 	if !strings.Contains(buf.String(), "static-msg") {
 		t.Errorf("expected static-msg in output, got: %s", buf.String())
 	}
@@ -331,7 +331,7 @@ func TestStdLogger_logf_Empty(t *testing.T) {
 // no keysAndValues (just a static message).
 func TestStdLogger_log_Empty(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelDebug).Info("static")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Info("static")
 	if !strings.Contains(buf.String(), "static") {
 		t.Errorf("expected static in output, got: %s", buf.String())
 	}
@@ -340,7 +340,7 @@ func TestStdLogger_log_Empty(t *testing.T) {
 // TestStdLogger_FilterLevel covers the ShouldLog filter when level
 // is set to LevelInfo. Debug must be filtered, Info must pass.
 func TestStdLogger_FilterLevel(t *testing.T) {
-	l := NewStdLogger("svc", LevelInfo).(*stdLogger)
+	l := NewStdLogger("svc", WithStdLevel(LevelInfo)).(*stdLogger)
 	if l.ShouldLog(LevelDebug) {
 		t.Error("expected Debug to be filtered at Info level")
 	}
@@ -356,7 +356,7 @@ func TestStdLogger_FilterLevel(t *testing.T) {
 // shouldLog-returns-false branch: nothing should be written.
 func TestStdLogger_log_NotCalledWhenLevelTooLow(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelError).Debug("should-not-appear")
+	NewStdLogger("svc", WithStdLevel(LevelError)).Debug("should-not-appear")
 	if buf.Len() != 0 {
 		t.Errorf("expected empty output, got: %s", buf.String())
 	}
@@ -366,7 +366,7 @@ func TestStdLogger_log_NotCalledWhenLevelTooLow(t *testing.T) {
 // shouldLog-returns-false branch for logf.
 func TestStdLogger_logf_NotCalledWhenLevelTooLow(t *testing.T) {
 	buf := captureStderr(t)
-	NewStdLogger("svc", LevelError).Debugf("should-not-appear %s", "x")
+	NewStdLogger("svc", WithStdLevel(LevelError)).Debugf("should-not-appear %s", "x")
 	if buf.Len() != 0 {
 		t.Errorf("expected empty output, got: %s", buf.String())
 	}
@@ -384,7 +384,7 @@ func TestStdLogger_NewStdLogger_DefaultLevel(t *testing.T) {
 // TestStdLogger_NewStdLogger_WithLevel covers passing a level
 // argument.
 func TestStdLogger_NewStdLogger_WithLevel(t *testing.T) {
-	l := NewStdLogger("svc", LevelWarn).(*stdLogger)
+	l := NewStdLogger("svc", WithStdLevel(LevelWarn)).(*stdLogger)
 	if l.Level.Load() != LevelWarn {
 		t.Errorf("expected level=LevelWarn, got %d", l.Level.Load())
 	}
@@ -393,7 +393,7 @@ func TestStdLogger_NewStdLogger_WithLevel(t *testing.T) {
 // TestStdLogger_WithGroup_NoOp verifies WithGroup is a no-op for
 // the stdLogger (which doesn't support groups).
 func TestStdLogger_WithGroup_NoOp(t *testing.T) {
-	l := NewStdLogger("svc", LevelDebug)
+	l := NewStdLogger("svc", WithStdLevel(LevelDebug))
 	g := l.WithGroup("g")
 	if g == nil {
 		t.Fatal("expected non-nil logger from WithGroup")
