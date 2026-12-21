@@ -20,7 +20,7 @@
 // # 替换底层实现
 //
 //	// main.go 中调用（可选，默认使用 std）
-//	logx.SetDefault(logx.NewStdLogger("my-service", logx.LevelDebug))
+//	logx.SetDefault(logx.NewStdLogger("my-service", logx.WithStdLevel(logx.LevelDebug)))
 //
 //	// 使用 hlog 后端（需导入子包）
 //	import logxhlog "github.com/oekit/logx/hlog"

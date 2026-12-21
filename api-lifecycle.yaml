@@ -58,8 +58,8 @@ version: 1
 packages:
   - pkg: .
     level: Stable
-    since: v0.15.0
-    reason: 日志门面根包（Logger 接口族 + 全局入口 WithService/CtxError 等 + ErrKey 等导出常量）——全矩阵日志面唯一入口，BaseLogger.Level 改 AtomicLevel 原子存储那轮 breaking（#171）已完成对外公告，此后判据面只做窄修复（组挂载序契约、序列化降级补 time 字段等），导出面未再动。实测跨仓消费方 31 个仓（339 处 import；yi-argus-service 165 处、middleware 16 处、bianque-git 14 处、redisx 14 处、oagentkit-queue 13 处）——本仓消费面最大的包。
+    since: v0.17.0
+    reason: 日志门面根包（Logger 接口族 + 全局入口 WithService/CtxError 等 + ErrKey 等导出常量）——全矩阵日志面唯一入口，BaseLogger.Level 改 AtomicLevel 原子存储那轮 breaking（#171）已完成对外公告，此后判据面只做窄修复（组挂载序契约、序列化降级补 time 字段等）；v0.17.0 统一 std 构造器为 NewStdLogger(service, opts ...StdOption)，删除 NewStdLoggerWith 与 variadic level 形态（签名 breaking）。实测跨仓消费方 31 个仓（339 处 import；yi-argus-service 165 处、middleware 16 处、bianque-git 14 处、redisx 14 处、oagentkit-queue 13 处）——本仓消费面最大的包。
   - pkg: internal/logxcallertest
     level: Experimental
     since: v0.15.0

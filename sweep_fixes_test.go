@@ -112,23 +112,23 @@ func TestBaseLogger_Derive(t *testing.T) {
 
 // ---- #167：std 后端函数选项形态 ----
 
-// TestNewStdLoggerWith_LevelPriority 钉住 #167：WithStdLevel > LOG_LEVEL > Info，
-// 与 NewSlogLogger 的文档口径一致；旧 variadic 形态行为不变。
-func TestNewStdLoggerWith_LevelPriority(t *testing.T) {
+// TestNewStdLogger_LevelPriority 钉住 #167：WithStdLevel > LOG_LEVEL > Info，
+// 与 NewSlogLogger 的文档口径一致。
+func TestNewStdLogger_LevelPriority(t *testing.T) {
 	t.Setenv("LOG_LEVEL", "WARN")
-	if got := NewStdLoggerWith("s").(*stdLogger).Level.Load(); got != LevelWarn {
+	if got := NewStdLogger("s").(*stdLogger).Level.Load(); got != LevelWarn {
 		t.Fatalf("LOG_LEVEL should apply: got %v", got)
 	}
-	if got := NewStdLoggerWith("s", WithStdLevel(LevelDebug)).(*stdLogger).Level.Load(); got != LevelDebug {
+	if got := NewStdLogger("s", WithStdLevel(LevelDebug)).(*stdLogger).Level.Load(); got != LevelDebug {
 		t.Fatalf("WithStdLevel should win over LOG_LEVEL: got %v", got)
 	}
 	t.Setenv("LOG_LEVEL", "")
-	if got := NewStdLoggerWith("s").(*stdLogger).Level.Load(); got != LevelInfo {
+	if got := NewStdLogger("s").(*stdLogger).Level.Load(); got != LevelInfo {
 		t.Fatalf("default should be Info: got %v", got)
 	}
-	// 旧 variadic 形态照常转发
-	if got := NewStdLogger("s", LevelError).(*stdLogger).Level.Load(); got != LevelError {
-		t.Fatalf("variadic form must keep working: got %v", got)
+	// 显式级别选项生效
+	if got := NewStdLogger("s", WithStdLevel(LevelError)).(*stdLogger).Level.Load(); got != LevelError {
+		t.Fatalf("WithStdLevel(LevelError) should apply: got %v", got)
 	}
 }
 

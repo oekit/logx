@@ -85,7 +85,7 @@ func WithLevel(level Level) SlogOption {
 // 级别优先级：WithLevel 显式参数 > LOG_LEVEL 环境变量 > 默认 LevelInfo。
 // 未注入 WithHandler 时输出 JSON 到 **stdout**（内置 JSON 路径，writeStdout）；
 // 注入后由该 Handler 决定格式与目标。注意缺省流与 std 后端不同——std 缺省
-// **stderr**（见 NewStdLoggerWith，#308）：按流分拣 stdout=业务日志的部署
+// **stderr**（见 NewStdLogger，#308）：按流分拣 stdout=业务日志的部署
 // 形态替换后端时注意收集面变化。
 func NewSlogLogger(service string, opts ...SlogOption) Logger {
 	l := &slogLogger{BaseLogger: NewBaseLogger(service, LevelInfo)}

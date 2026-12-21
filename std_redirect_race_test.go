@@ -25,7 +25,7 @@ func TestStdBackend_ConcurrentWithStdlibRedirect(t *testing.T) {
 	log.SetOutput(&buf)
 	t.Cleanup(func() { log.SetOutput(prevW); log.SetFlags(prevFlags) })
 
-	lg := NewStdLogger("race-probe", LevelInfo)
+	lg := NewStdLogger("race-probe", WithStdLevel(LevelInfo))
 	const gN = 8
 	const perG = 50
 	var wg sync.WaitGroup
@@ -67,7 +67,7 @@ func TestStdBackend_RedirectCaptureSingleTimestamp(t *testing.T) {
 	log.SetOutput(&buf)
 	t.Cleanup(func() { log.SetOutput(prevW); log.SetFlags(prevFlags) })
 
-	NewStdLogger("cap-svc", LevelInfo).Info("captured", "k", 1)
+	NewStdLogger("cap-svc", WithStdLevel(LevelInfo)).Info("captured", "k", 1)
 	log.Printf("stdlib captured")
 
 	out := buf.String()

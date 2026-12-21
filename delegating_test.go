@@ -188,7 +188,7 @@ func TestDelegating_CtxMethods(t *testing.T) {
 // 实例级的——不再转发修改全局默认 logger（此前一个 SDK 包级 Delegating
 // 变量调 SetLevel 会打开/收紧全进程日志，多组件互相覆盖）。
 func TestDelegating_SetLevel_InstanceScope(t *testing.T) {
-	base := NewStdLogger("delegating-setlevel", LevelDebug)
+	base := NewStdLogger("delegating-setlevel", WithStdLevel(LevelDebug))
 	swapDefault(t, base)
 
 	d := Delegating("comp")
@@ -220,7 +220,7 @@ func TestDelegating_SetLevel_InstanceScope(t *testing.T) {
 // TestDelegating_SetLevel_MultiComponentNoClobber 钉住 #81：多组件各自
 // SetLevel 互不影响（下限记在各自 wrapper 上）。
 func TestDelegating_SetLevel_MultiComponentNoClobber(t *testing.T) {
-	swapDefault(t, NewStdLogger("multi", LevelDebug))
+	swapDefault(t, NewStdLogger("multi", WithStdLevel(LevelDebug)))
 
 	d1 := Delegating("a")
 	d2 := Delegating("b")
@@ -237,7 +237,7 @@ func TestDelegating_SetLevel_MultiComponentNoClobber(t *testing.T) {
 // TestDelegating_SetLevel_DerivedIndependent 钉住 #81：With* 派生子 logger
 // 的下限独立（子 logger 独立配置，与后端行为一致）。
 func TestDelegating_SetLevel_DerivedIndependent(t *testing.T) {
-	swapDefault(t, NewStdLogger("derived", LevelDebug))
+	swapDefault(t, NewStdLogger("derived", WithStdLevel(LevelDebug)))
 
 	d := Delegating("comp")
 	sub := d.WithService("svc")

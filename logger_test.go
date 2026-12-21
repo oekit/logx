@@ -81,7 +81,7 @@ func TestStdLogger_WithService(t *testing.T) {
 }
 
 func TestStdLogger_ShouldLog(t *testing.T) {
-	logger := NewStdLogger("test", LevelWarn)
+	logger := NewStdLogger("test", WithStdLevel(LevelWarn))
 
 	std, ok := logger.(*stdLogger)
 	if !ok {
@@ -137,7 +137,7 @@ func TestSetDefault(t *testing.T) {
 	original := Default()
 	defer SetDefault(original) // 恢复
 
-	std := NewStdLogger("test", LevelDebug)
+	std := NewStdLogger("test", WithStdLevel(LevelDebug))
 	SetDefault(std)
 
 	if Default() != std {
@@ -253,7 +253,7 @@ func TestWithCtx_StdTraceInOutput(t *testing.T) {
 	defer stdWriter.SetOutput(prevW)
 
 	ctx := withTestTrace(context.Background(), "trace-xyz")
-	logger := NewStdLogger("svc", LevelDebug).WithCtx(ctx)
+	logger := NewStdLogger("svc", WithStdLevel(LevelDebug)).WithCtx(ctx)
 	logger.Info("hello", "k", "v")
 
 	out := buf.String()
@@ -275,7 +275,7 @@ func TestWithCtx_StdNoTraceWithoutBinding(t *testing.T) {
 	stdWriter.SetOutput(&buf)
 	defer stdWriter.SetOutput(prevW)
 
-	NewStdLogger("svc", LevelDebug).Info("no-ctx")
+	NewStdLogger("svc", WithStdLevel(LevelDebug)).Info("no-ctx")
 	if strings.Contains(buf.String(), "[trace=") {
 		t.Errorf("should not contain trace without binding, got: %s", buf.String())
 	}
@@ -313,7 +313,7 @@ func TestWithCtx_ExplicitCtxWins(t *testing.T) {
 	boundCtx := withTestTrace(context.Background(), "bound-trace")
 	explicitCtx := withTestTrace(context.Background(), "explicit-trace")
 
-	logger := NewStdLogger("svc", LevelDebug).WithCtx(boundCtx)
+	logger := NewStdLogger("svc", WithStdLevel(LevelDebug)).WithCtx(boundCtx)
 	logger.CtxInfo(explicitCtx, "msg") // 显式 ctx 应胜出
 
 	if !strings.Contains(buf.String(), "[trace=explicit-trace]") {
@@ -325,7 +325,7 @@ func TestWithCtx_ExplicitCtxWins(t *testing.T) {
 func TestWithCtx_PackageLevel(t *testing.T) {
 	original := Default()
 	defer SetDefault(original)
-	SetDefault(NewStdLogger("pkg", LevelDebug))
+	SetDefault(NewStdLogger("pkg", WithStdLevel(LevelDebug)))
 
 	ctx := context.Background()
 	l := WithCtx(ctx)

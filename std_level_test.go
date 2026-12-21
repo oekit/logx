@@ -10,7 +10,7 @@ func TestNewStdLogger_DefaultLevelInfo(t *testing.T) {
 		t.Fatalf("default level = %v, want LevelInfo", l.Level.Load())
 	}
 	// 显式参数仍生效
-	if NewStdLogger("svc", LevelWarn).(*stdLogger).Level.Load() != LevelWarn {
+	if NewStdLogger("svc", WithStdLevel(LevelWarn)).(*stdLogger).Level.Load() != LevelWarn {
 		t.Fatal("explicit level ignored")
 	}
 }

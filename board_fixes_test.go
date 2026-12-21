@@ -137,7 +137,7 @@ func TestStdLogger_ReadsLogLevelEnv(t *testing.T) {
 	}
 	// 显式参数仍最高优先
 	os.Setenv("LOG_LEVEL", "DEBUG")
-	if got := NewStdLogger("s", LevelError).(*stdLogger).Level.Load(); got != LevelError {
+	if got := NewStdLogger("s", WithStdLevel(LevelError)).(*stdLogger).Level.Load(); got != LevelError {
 		t.Fatalf("显式 level 应覆盖环境, got %v", got)
 	}
 }
