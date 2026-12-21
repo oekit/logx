@@ -2,6 +2,16 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [hlog/v0.2.0] — 2026-12-22
+
+- BREAKING(std): NewStdLogger 统一为 (service, opts ...StdOption)——删除 NewStdLoggerWith 与变长 level ...Level 兼容形态；更新点用 WithStdLevel
+BREAKING(hlog): NewHlogLogger 统一为 (service, opts ...HlogOption)——删除 NewHlogLoggerWith
+
+## [v0.17.0] — 2026-12-22
+
+- BREAKING(std): NewStdLogger 统一为 (service, opts ...StdOption)——删除 NewStdLoggerWith 与变长 level ...Level 兼容形态；更新点用 WithStdLevel
+BREAKING(hlog): NewHlogLogger 统一为 (service, opts ...HlogOption)——删除 NewHlogLoggerWith
+
 ## [v0.16.0] — 2026-12-20
 
 - fix: std/slog 两后端构造器 godoc 互指缺省流差异（std=stderr 委托/slog 内置 JSON=stdout）；RotatingSink godoc 补零值全保留警示与生产推荐组合；LOG_LEVEL 配错经 ParseLogLevelOr 静默退 Info 时向 stderr 打一行告警（warnInvalidLogLevel 可测 helper，静默回退契约不变）（logx#308）
