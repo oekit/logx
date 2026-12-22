@@ -29,5 +29,5 @@ version: 1
 packages:
   - pkg: .
     level: Stable
-    since: v0.2.0
-    reason: hertz hlog 后端适配（FullLogger 接口实现）——hlog 8 个 Ctx* 方法收敛 emitf + toHlogLevel 单源那轮（#161）已完成，判据面此后只做窄修复；v0.2.0 统一 hlog 构造器为 NewHlogLogger(service, opts ...HlogOption)，删除 NewHlogLoggerWith（签名 breaking）；hertz 与伞仓 oekit 均已消费（实测跨仓消费方 2 个仓，2 处 import；hertz 1 处、oekit 1 处）。
+    since: v0.3.0
+    reason: hertz hlog 后端适配（FullLogger 接口实现）——hlog 8 个 Ctx* 方法收敛 emitf + toHlogLevel 单源那轮（#161）已完成，判据面此后只做窄修复；v0.2.0 统一 hlog 构造器为 NewHlogLogger(service, opts ...HlogOption)，删除 NewHlogLoggerWith（签名 breaking）；v0.3.0 深修：WithGroup 由静默 no-op 改为真实组前缀（按挂载时刻固化、链式累积，与 std/slog 平铺 "<g>." 口径对齐，脱敏点路径闭合并保持降级字符串格式连贯）；hertz 与伞仓 oekit 均已消费（实测跨仓消费方 2 个仓，2 处 import；hertz 1 处、oekit 1 处）。

@@ -2,6 +2,7 @@ package logx
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"strings"
 	"testing"
@@ -194,24 +195,98 @@ func TestFilter_MaskSink_DoubleWrap(t *testing.T) {
 	}
 }
 
-// TestFilter_MaskSink_NonMaskerBaseUnchanged 护栏：不支持下沉的第三方实现
-// 保持历史行为（包装层过滤照常），不 panic、不误伤。
-func TestFilter_MaskSink_NonMaskerBaseUnchanged(t *testing.T) {
-	base := &attrsRecordingLogger{fakeLogger: &fakeLogger{}}
-	base.WithAttrs(Attr{Key: "secret", Value: "s-1"}) // 第三方实现自持属性
-	fl := WithFilter(base, FilterKey("secret"))
-	fl.Info("m", "secret", "hunter2")
-
-	// 包装层调用入参脱敏照常（历史行为）
-	for _, e := range base.entries {
-		for i := 0; i+1 < len(e.kvs); i += 2 {
-			if e.kvs[i] == "secret" && e.kvs[i+1] != "***" {
-				t.Fatalf("包装层过滤失效: %v", e.kvs)
-			}
+// TestFilter_MaskSink_NonMaskerBasePanics 钉住 fail-closed：配了 FilterKey
+// 而 base 不实现 AttrKeyMasker 时，构造期 panic（不能静默让 base 已挂属性
+// 绕过过滤明文落盘）。panic 消息须点名 AttrKeyMasker 与 base 类型。
+func TestFilter_MaskSink_NonMaskerBasePanics(t *testing.T) {
+	base := plainLogger{}
+	if _, ok := any(base).(AttrKeyMasker); ok {
+		t.Fatal("测试前提：plainLogger 不应实现 AttrKeyMasker")
+	}
+	var recovered any
+	func() {
+		defer func() { recovered = recover() }()
+		WithFilter(base, FilterKey("secret"))
+	}()
+	if recovered == nil {
+		t.Fatal("非 AttrKeyMasker base + FilterKey 必须构造期 panic（fail-closed）")
+	}
+	msg := fmt.Sprint(recovered)
+	for _, want := range []string{"AttrKeyMasker", "plainLogger"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("panic 消息应含 %q，got: %s", want, msg)
 		}
 	}
-	// 底座未实现 AttrKeyMasker：无下沉、无 panic
-	if _, ok := any(base).(AttrKeyMasker); ok {
-		t.Fatal("attrsRecordingLogger 不应实现 AttrKeyMasker")
+}
+
+// TestFilter_FilterFuncOnly_AnyBase 护栏：只配 FilterFunc（无 FilterKey
+// 键集）时不要求 base 实现 AttrKeyMasker，任意 Logger 照常可用。
+func TestFilter_FilterFuncOnly_AnyBase(t *testing.T) {
+	base := &fakeLogger{}
+	// 包装一个明确不实现 AttrKeyMasker 的底座：把 fakeLogger 的方法转发经
+	// plainLogger 无法观测，因此直接断言构造不 panic 并验证 drop 生效需
+	// 可观测底座——用 nonMaskerRecordingLogger 包装 fakeLogger 记录。
+	nm := &nonMaskerRecordingLogger{inner: base}
+	if _, ok := any(nm).(AttrKeyMasker); ok {
+		t.Fatal("测试前提：nonMaskerRecordingLogger 不应实现 AttrKeyMasker")
+	}
+	fl := WithFilter(nm, FilterFunc(func(msg string, _ []any) bool { return msg == "drop" }))
+	fl.Info("drop", "k", "v")
+	fl.Info("keep", "k", "v")
+	if out := base.text(); strings.Contains(out, "drop") || !strings.Contains(out, "keep") {
+		t.Fatalf("FilterFunc-only 路径构造或丢弃异常: %q", out)
 	}
 }
+
+// nonMaskerRecordingLogger 转发全部方法到内嵌 fakeLogger 但**不**提升
+// AttrKeyMasker（显式定义 WithAttrKeyMask 会满足接口；此处用非嵌入字段
+// 避免方法提升）。
+type nonMaskerRecordingLogger struct {
+	inner *fakeLogger
+}
+
+func (l *nonMaskerRecordingLogger) Debug(msg string, kvs ...any) { l.inner.Debug(msg, kvs...) }
+func (l *nonMaskerRecordingLogger) Info(msg string, kvs ...any)  { l.inner.Info(msg, kvs...) }
+func (l *nonMaskerRecordingLogger) Warn(msg string, kvs ...any)  { l.inner.Warn(msg, kvs...) }
+func (l *nonMaskerRecordingLogger) Error(msg string, kvs ...any) { l.inner.Error(msg, kvs...) }
+func (l *nonMaskerRecordingLogger) Debugf(format string, args ...any) {
+	l.inner.Debugf(format, args...)
+}
+func (l *nonMaskerRecordingLogger) Infof(format string, args ...any) {
+	l.inner.Infof(format, args...)
+}
+func (l *nonMaskerRecordingLogger) Warnf(format string, args ...any) {
+	l.inner.Warnf(format, args...)
+}
+func (l *nonMaskerRecordingLogger) Errorf(format string, args ...any) {
+	l.inner.Errorf(format, args...)
+}
+func (l *nonMaskerRecordingLogger) CtxDebug(ctx context.Context, msg string, kvs ...any) {
+	l.inner.CtxDebug(ctx, msg, kvs...)
+}
+func (l *nonMaskerRecordingLogger) CtxInfo(ctx context.Context, msg string, kvs ...any) {
+	l.inner.CtxInfo(ctx, msg, kvs...)
+}
+func (l *nonMaskerRecordingLogger) CtxWarn(ctx context.Context, msg string, kvs ...any) {
+	l.inner.CtxWarn(ctx, msg, kvs...)
+}
+func (l *nonMaskerRecordingLogger) CtxError(ctx context.Context, msg string, kvs ...any) {
+	l.inner.CtxError(ctx, msg, kvs...)
+}
+func (l *nonMaskerRecordingLogger) CtxDebugf(ctx context.Context, format string, args ...any) {
+	l.inner.CtxDebugf(ctx, format, args...)
+}
+func (l *nonMaskerRecordingLogger) CtxInfof(ctx context.Context, format string, args ...any) {
+	l.inner.CtxInfof(ctx, format, args...)
+}
+func (l *nonMaskerRecordingLogger) CtxWarnf(ctx context.Context, format string, args ...any) {
+	l.inner.CtxWarnf(ctx, format, args...)
+}
+func (l *nonMaskerRecordingLogger) CtxErrorf(ctx context.Context, format string, args ...any) {
+	l.inner.CtxErrorf(ctx, format, args...)
+}
+func (l *nonMaskerRecordingLogger) WithCtx(context.Context) Logger { return l }
+func (l *nonMaskerRecordingLogger) WithService(string) Logger      { return l }
+func (l *nonMaskerRecordingLogger) WithAttrs(...Attr) Logger       { return l }
+func (l *nonMaskerRecordingLogger) WithGroup(string) Logger        { return l }
+func (l *nonMaskerRecordingLogger) SetLevel(Level)                 {}

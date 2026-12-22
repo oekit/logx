@@ -18,6 +18,10 @@ func (l *attrsRecordingLogger) WithAttrs(attrs ...Attr) Logger {
 	return l
 }
 
+// WithAttrKeyMask 显式覆盖 embedded fakeLogger 的提升方法：返回
+// *attrsRecordingLogger 本身（保持 attrs 记录面），而不是内嵌的 *fakeLogger。
+func (l *attrsRecordingLogger) WithAttrKeyMask(_ map[string]struct{}) Logger { return l }
+
 // TestFilter_WithAttrs_Masked 回归测试：WithAttrs 挂上去的属性**也必须**被
 // 脱敏。
 //
