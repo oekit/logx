@@ -202,7 +202,7 @@ func FilterFunc(fn func(msg string, kvs []any) bool) FilterOption {
 // 匹配——格式化串里的 password/token 会原样落盘。敏感数据一律走 kv
 // 结构化风格（Info("login", "password", pw)），禁止经 printf 格式化输出。
 func WithFilter(l Logger, opts ...FilterOption) Logger {
-	if l == nil {
+	if isNilLogger(l) {
 		panic("logx: WithFilter called with nil logger")
 	}
 	cfg := &filterConfig{}
@@ -215,17 +215,31 @@ func WithFilter(l Logger, opts ...FilterOption) Logger {
 	// fail-closed：配了 FilterKey 而 base 不支持下沉时构造期 panic，绝不
 	// 静默放行 pre-existing 持久属性（安全控制静默失效）。
 	if len(cfg.keys) > 0 {
-		m, ok := l.(AttrKeyMasker)
-		if !ok {
-			panic(fmt.Sprintf("logx: WithFilter(FilterKey...) requires base logger to implement AttrKeyMasker "+
-				"(persistent attrs mounted before WithFilter would otherwise bypass FilterKey and leak); "+
-				"built-in std/slog/hlog backends implement it — got %T. "+
-				"Use a built-in backend or a base implementing AttrKeyMasker. "+
-				"WithFilter with only FilterFunc (no FilterKey) works with any base", l))
-		}
-		base = m.WithAttrKeyMask(cfg.keys)
+		base = requireAttrKeyMasker(l).WithAttrKeyMask(cfg.keys)
 	}
 	return &filterLogger{base: base, cfg: cfg, gate: &levelGate{}}
+}
+
+// panicAttrKeyMaskerRequired 以统一文案 fail-closed panic：配了 FilterKey
+// 而实际渲染持久属性的底座不实现 AttrKeyMasker。WithFilter 构造、嵌套
+// filterLogger/auditLogger 转发、Delegating 解析目标共用（「同文案」保证
+// 诊断一致）。
+func panicAttrKeyMaskerRequired(l Logger) {
+	panic(fmt.Sprintf("logx: WithFilter(FilterKey...) requires base logger to implement AttrKeyMasker "+
+		"(persistent attrs mounted before WithFilter would otherwise bypass FilterKey and leak); "+
+		"built-in std/slog/hlog backends implement it — got %T. "+
+		"Use a built-in backend or a base implementing AttrKeyMasker. "+
+		"WithFilter with only FilterFunc (no FilterKey) works with any base", l))
+}
+
+// requireAttrKeyMasker 校验并返回 l 的 AttrKeyMasker 视图；不满足（含 typed
+// nil 底座）时按 fail-closed 文案 panic。
+func requireAttrKeyMasker(l Logger) AttrKeyMasker {
+	m, ok := l.(AttrKeyMasker)
+	if isNilLogger(l) || !ok {
+		panicAttrKeyMaskerRequired(l)
+	}
+	return m
 }
 
 // AttrKeyMasker 是后端实现的持久属性键脱敏接口（#194）：WithFilter 在
@@ -536,7 +550,14 @@ func (f *filterLogger) maskAttrs(attrs []Attr) []Attr {
 	return out
 }
 
+// WithGroup 返回带组命名空间的子 logger。空组名按后端语义 no-op（std/
+// slog/hlog 的 WithGroup("") 都不产生命名空间），**不得**把 "" 写入
+// groupChain：否则 groupsPrefix 会拼出 ".user." / "user.." 前缀，输出
+// schema 与脱敏匹配（FilterKey 点路径）双重错位。
 func (f *filterLogger) WithGroup(name string) Logger {
+	if name == "" {
+		return f
+	}
 	child := f.derive(&filterLogger{base: f.base.WithGroup(name), cfg: f.cfg})
 	child.groupChain = append(append([]string(nil), f.groupChain...), name)
 	return child
@@ -544,13 +565,16 @@ func (f *filterLogger) WithGroup(name string) Logger {
 
 // WithAttrKeyMask 实现 AttrKeyMasker（#194）：把下沉键集继续传给底座，
 // 叠加在包装层过滤之上——WithFilter(WithFilter(base, k1), k2) 两个键集都
-// 生效。构造路径已保证底座实现 AttrKeyMasker（fail-closed）；此处保留
-// 类型断言作为防御（底座不支持时不下沉，不 panic）。
+// 生效。
+//
+// fail-closed：filterLogger 的方法集恒实现 AttrKeyMasker，即使它是仅配
+// FilterFunc 构造出来的（底座不实现 AttrKeyMasker）。嵌套 WithFilter(外,
+// FilterKey) 的构造期类型断言会因此通过——若此处静默跳过下沉，外层
+// FilterKey 对底座已挂持久属性永不生效（明文落盘）。底座不支持时按同一
+// 文案 panic，把检查提前到外层 WithFilter 构造期。
 func (f *filterLogger) WithAttrKeyMask(keys map[string]struct{}) Logger {
-	next := &filterLogger{base: f.base, cfg: f.cfg}
-	if m, ok := f.base.(AttrKeyMasker); ok {
-		next.base = m.WithAttrKeyMask(keys)
-	}
+	m := requireAttrKeyMasker(f.base)
+	next := &filterLogger{base: m.WithAttrKeyMask(keys), cfg: f.cfg}
 	return f.derive(next)
 }
 

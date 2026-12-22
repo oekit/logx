@@ -39,7 +39,7 @@ var registerBridgeCoreFileOnce sync.Once
 // NewBridgeCore 以 logger 构造 BridgeCore。nil 入参 panic（守卫与各仓
 // NewLogger 双保险：Core 是导出构造器，直调方也要 fail-fast）。
 func NewBridgeCore(logger Logger) *BridgeCore {
-	if logger == nil {
+	if isNilLogger(logger) {
 		panic("logx.NewBridgeCore: logger must not be nil")
 	}
 	registerBridgeCoreFileOnce.Do(func() {
