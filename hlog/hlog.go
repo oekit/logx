@@ -21,6 +21,7 @@ package hlog
 import (
 	"context"
 	"os"
+	"strings"
 	"sync"
 
 	"github.com/cloudwego/hertz/pkg/common/hlog"
@@ -45,6 +46,14 @@ type hlogLogger struct {
 	// nil 表示无脱敏。map 由 WithFilter 构造后只读共享，withBase 派生原样
 	// 携带（不拷贝）。
 	attrMask map[string]struct{}
+	// groups 是 WithGroup 累积的组链：hlog 降级字符串格式按 logx 全仓口径
+	// 平铺为 "<g1>.<g2>." 前缀（与 std/slog 后端 joinGroups 一致），键/属性
+	// 不再无声丢组名。WithGroup 单调追加，派生共享不可变切片。
+	groups []string
+	// attrPrefixes 与 BaseLogger.Attrs 平行：记录每个持久属性**挂载时刻**的
+	// 组前缀（slog/std 后端 #192/#222 同款）——WithAttrs 挂在 WithGroup 之前
+	// 的属性留在组外，之后的进组；缺失时防御性退回当前组前缀。
+	attrPrefixes []string
 }
 
 // HlogOption 是 hlog 后端的函数选项（#167，与 SlogOption/StdOption 同形）。
@@ -104,10 +113,16 @@ func (l *hlogLogger) initHlogLevel() {
 	hlog.SetLevel(toHlogLevel(l.Level.Load()))
 }
 
-func (l *hlogLogger) withBase(apply func(cp *logx.BaseLogger)) logx.Logger {
+func (l *hlogLogger) withBase(apply func(cp *logx.BaseLogger)) *hlogLogger {
 	// #164：Snapshot + apply + 逐字段重建上提到 logx.BaseLogger.Derive
 	// #194：attrMask 只读共享（构造后不可变），派生原样携带
-	return &hlogLogger{BaseLogger: l.Derive(apply), attrMask: l.attrMask}
+	// 组链与挂载前缀同 std/slog：构造后不可变底层切片，派生共享引用即可。
+	return &hlogLogger{
+		BaseLogger:   l.Derive(apply),
+		attrMask:     l.attrMask,
+		groups:       l.groups,
+		attrPrefixes: l.attrPrefixes,
+	}
 }
 
 // WithAttrKeyMask 实现 logx.AttrKeyMasker（#194）：把过滤层下沉的键集带进
@@ -118,7 +133,7 @@ func (l *hlogLogger) withBase(apply func(cp *logx.BaseLogger)) logx.Logger {
 // （MergeMaskKeys/MaskAttrs/MaskKvs），删除本包 4 份同源复制——脱敏口径
 // 变更自此只改根包一处。
 func (l *hlogLogger) WithAttrKeyMask(keys map[string]struct{}) logx.Logger {
-	c := l.withBase(func(cp *logx.BaseLogger) {}).(*hlogLogger)
+	c := l.withBase(func(cp *logx.BaseLogger) {})
 	c.attrMask = logx.MergeMaskKeys(l.attrMask, keys)
 	return c
 }
@@ -132,13 +147,53 @@ func (l *hlogLogger) WithService(name string) logx.Logger {
 }
 
 // WithAttrs 返回携带固定属性的子 logger（hlog 降级实现：拼入消息前缀）。
+// 每个属性记录挂载时刻的组前缀（logx #192 语义）：WithAttrs 先于
+// WithGroup 的属性留在组外，之后的属性带组前缀。
 func (l *hlogLogger) WithAttrs(attrs ...logx.Attr) logx.Logger {
-	return l.withBase(func(cp *logx.BaseLogger) { cp.Attrs = cp.MergeAttrs(attrs...) })
+	gp := groupsPrefix(l.groups)
+	np := make([]string, 0, len(l.attrPrefixes)+len(attrs))
+	np = append(np, l.attrPrefixes...)
+	for range attrs {
+		np = append(np, gp)
+	}
+	c := l.withBase(func(cp *logx.BaseLogger) { cp.Attrs = cp.MergeAttrs(attrs...) })
+	c.attrPrefixes = np
+	return c
 }
 
-// WithGroup hlog 降级实现不支持分组，返回自身副本（保留语义不丢失属性）。
+// WithGroup 返回带组命名空间的子 logger：键与属性按 logx 全仓口径平铺
+// "<g1>.<g2>." 前缀（与 std/slog 后端一致，此前是 no-op 静默丢组名）。
+// 链式 WithGroup 累积嵌套；只限定其后的属性（挂载时刻固化）；空组名
+// no-op（返回副本）。
 func (l *hlogLogger) WithGroup(name string) logx.Logger {
-	return l.withBase(func(cp *logx.BaseLogger) {})
+	c := l.withBase(func(cp *logx.BaseLogger) {})
+	if name == "" {
+		return c
+	}
+	c.groups = append(append([]string(nil), l.groups...), name)
+	return c
+}
+
+// groupsPrefix 拼组命名空间前缀（"a" + "b" → "a.b."）；无组返回空串。
+func groupsPrefix(groups []string) string {
+	if len(groups) == 0 {
+		return ""
+	}
+	return strings.Join(groups, ".") + "."
+}
+
+// prefixKvs 给 kv 对的键加组前缀（值与非键位原样保留；非 string 键经
+// logx.KeyString 归一，与根包键口径一致）。prefix 为空时零拷贝返回。
+func prefixKvs(prefix string, kvs []any) []any {
+	if prefix == "" || len(kvs) == 0 {
+		return kvs
+	}
+	out := make([]any, len(kvs))
+	copy(out, kvs)
+	for i := 0; i+1 < len(out); i += 2 {
+		out[i] = prefix + logx.KeyString(out[i])
+	}
+	return out
 }
 
 // SetLevel 设置实例级别，并同步 hlog 进程全局级别：hlog 输出受双层过滤
@@ -157,22 +212,41 @@ func (l *hlogLogger) SetLevel(level logx.Level) {
 }
 
 // attrPrefix 将持久化属性格式化为可读前缀（#194：下沉键集非空时对命中键
-// 脱敏）。#230：脱敏走根包 MaskAttrs + FormatAttrs 组合（原 maskAttrPrefix
-// 副本删除）；hlog 降级实现无组链（WithGroup no-op），前缀快照传 nil/""，
-// logx#229 的「裸键 + 前缀键」双匹配在此退化为裸键匹配。
+// 脱敏；#230：脱敏走根包 MaskAttrs + FormatAttrs）。组前缀按挂载时刻快照
+// 施加（logx #192/#222 口径），脱敏按「裸键 + 挂载组前缀键」双匹配
+// （logx#229）：组内裸键 password 配 FilterKey("user.password") 同样命中。
 func (l *hlogLogger) attrPrefix() string {
 	if len(l.Attrs) == 0 {
 		return ""
 	}
-	return logx.FormatAttrs(logx.MaskAttrs(l.attrMask, l.Attrs, nil, "")...)
+	gp := groupsPrefix(l.groups)
+	attrs := l.Attrs
+	if l.attrMask != nil {
+		attrs = logx.MaskAttrs(l.attrMask, attrs, l.attrPrefixes, gp)
+	}
+	if gp == "" && len(l.attrPrefixes) == 0 {
+		return logx.FormatAttrs(attrs...)
+	}
+	prefixed := make([]logx.Attr, len(attrs))
+	for i, a := range attrs {
+		p := gp
+		if i < len(l.attrPrefixes) {
+			p = l.attrPrefixes[i]
+		}
+		prefixed[i] = logx.Attr{Key: p + a.Key, Value: a.Value}
+	}
+	return logx.FormatAttrs(prefixed...)
 }
 
 // formatKV 合并持久化属性与本次调用的 kv 参数（#194：下沉键集非空时调用
-// kv 一并脱敏；#230：走根包 MaskKvs）。
+// kv 一并脱敏；#230：走根包 MaskKvs；组前缀按当前组链平铺到调用 kv 键上，
+// 与 std/slog 输出 schema 对齐）。
 func (l *hlogLogger) formatKV(keysAndValues ...any) string {
+	gp := groupsPrefix(l.groups)
 	if l.attrMask != nil && len(keysAndValues) > 0 {
-		keysAndValues = logx.MaskKvs(l.attrMask, "", keysAndValues)
+		keysAndValues = logx.MaskKvs(l.attrMask, gp, keysAndValues)
 	}
+	keysAndValues = prefixKvs(gp, keysAndValues)
 	attrStr := l.attrPrefix()
 	kvStr := logx.FormatKeysAndValues(keysAndValues...)
 	if attrStr == "" {

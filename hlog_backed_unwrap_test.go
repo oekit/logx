@@ -15,6 +15,15 @@ func (f fakeHlogBacked) WithService(string) Logger      { return f }
 func (f fakeHlogBacked) WithAttrs(...Attr) Logger       { return f }
 func (f fakeHlogBacked) WithGroup(string) Logger        { return f }
 
+// WithAttrKeyMask 透传内嵌 Logger 的下沉（构造 WithFilter 的 fail-closed
+// 要求 base 实现 AttrKeyMasker）。
+func (f fakeHlogBacked) WithAttrKeyMask(keys map[string]struct{}) Logger {
+	if m, ok := f.Logger.(AttrKeyMasker); ok {
+		return fakeHlogBacked{Logger: m.WithAttrKeyMask(keys)}
+	}
+	return f
+}
+
 // cyclicWrapper 自环包装：Unwrap 返回自己，验证钻取的层数上限防环。
 type cyclicWrapper struct{ Logger }
 

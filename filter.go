@@ -184,11 +184,18 @@ func FilterFunc(fn func(msg string, kvs []any) bool) FilterOption {
 //
 //	l := logx.WithFilter(logx.Default(), logx.FilterKey("password", "token"))
 //
-// base 已挂属性（#194）：WithFilter **之前** base 已挂的持久属性由后端直渲、
-// 结构上绕过包装层——base 实现 AttrKeyMasker 可选接口时（内置 std/slog/hlog
-// 后端均实现），本函数把 FilterKey 键集下沉给后端，在其渲染持久 Attrs 的
-// 全部路径（结构化/printf）对命中键脱敏；第三方 Logger 实现不支持下沉时，
-// 这部分属性**不经过滤**，构造顺序应保持「先 WithFilter 再 WithAttrs」。
+// base 已挂属性与 fail-closed 构造（#194）：WithFilter **之前** base 已挂的
+// 持久属性由后端直渲、结构上绕过包装层——base 必须实现 AttrKeyMasker 可选
+// 接口（内置 std/slog/hlog 后端与 Delegating 均实现），本函数把 FilterKey
+// 键集下沉给后端，在其渲染持久 Attrs 的全部路径（结构化/printf）对命中键
+// 脱敏。
+//
+// 配置了 FilterKey 而 base 不实现 AttrKeyMasker 时，构造期直接 panic
+// （fail-closed）：第三方 Logger 实现不支持下沉时，base 已挂属性会静默
+// 绕过 FilterKey 明文落盘——安全控制不能只靠 doc 注释提醒「先 WithFilter
+// 再 WithAttrs」，那仍是一个静默 fail-open 口子。panic 消息点名 base 类型
+// 与替代做法。只配 FilterFunc（无 FilterKey 键集）时不对 base 做该要求，
+// 任意 Logger 可用。
 //
 // ⚠️ printf 路径（Debugf/Infof/... 与 Ctx*f）**不做 FilterKey 脱敏**，只做
 // FilterFunc 丢弃评估（#80）：printf 参数只有格式化值、没有键名，脱敏无从
@@ -205,17 +212,26 @@ func WithFilter(l Logger, opts ...FilterOption) Logger {
 	base := l
 	// #194：base 已挂属性由后端直渲、包装层看不见——键集下沉给后端，在
 	// 其渲染持久 Attrs 的全部路径生效。cfg.keys 构造后只读，与后端共享。
+	// fail-closed：配了 FilterKey 而 base 不支持下沉时构造期 panic，绝不
+	// 静默放行 pre-existing 持久属性（安全控制静默失效）。
 	if len(cfg.keys) > 0 {
-		if m, ok := l.(AttrKeyMasker); ok {
-			base = m.WithAttrKeyMask(cfg.keys)
+		m, ok := l.(AttrKeyMasker)
+		if !ok {
+			panic(fmt.Sprintf("logx: WithFilter(FilterKey...) requires base logger to implement AttrKeyMasker "+
+				"(persistent attrs mounted before WithFilter would otherwise bypass FilterKey and leak); "+
+				"built-in std/slog/hlog backends implement it — got %T. "+
+				"Use a built-in backend or a base implementing AttrKeyMasker. "+
+				"WithFilter with only FilterFunc (no FilterKey) works with any base", l))
 		}
+		base = m.WithAttrKeyMask(cfg.keys)
 	}
 	return &filterLogger{base: base, cfg: cfg, gate: &levelGate{}}
 }
 
-// AttrKeyMasker 是后端可选实现的持久属性键脱敏接口（#194）：WithFilter
-// 检测 base 实现本接口时把 FilterKey 键集下沉给后端，后端在其**渲染持久
-// Attrs 的全部路径**上对命中键脱敏。
+// AttrKeyMasker 是后端实现的持久属性键脱敏接口（#194）：WithFilter 在
+// 配置了 FilterKey 键集时要求 base 实现本接口（否则构造期 panic，
+// fail-closed），并把键集下沉给后端，后端在其**渲染持久 Attrs 的全部路径**
+// 上对命中键脱敏。
 //
 // 为什么需要：filterLogger 只能遮蔽「包装之后经本 logger 传入」的 kv/Attr；
 // base 在 WithFilter 之前已挂的属性由后端直渲，结构上绕过包装层——此前
@@ -224,6 +240,10 @@ func WithFilter(l Logger, opts ...FilterOption) Logger {
 // 一律过键脱敏；包装层对调用入参的脱敏与后端面叠加幂等（"***" 不再产生
 // 新泄漏）。键匹配口径与 FilterKey/maskAttrs 一致：大小写不敏感（#85）。
 // keys 映射由 WithFilter 构造后只读共享，实现方不得修改。
+//
+// 自定义 Logger 若要与 FilterKey 搭配使用必须实现本接口；仅使用 FilterFunc
+// 时无需实现。内置 std/slog/hlog 后端与 Delegating/filterLogger/auditLogger
+// 均已实现。
 type AttrKeyMasker interface {
 	WithAttrKeyMask(keys map[string]struct{}) Logger
 }
@@ -524,7 +544,8 @@ func (f *filterLogger) WithGroup(name string) Logger {
 
 // WithAttrKeyMask 实现 AttrKeyMasker（#194）：把下沉键集继续传给底座，
 // 叠加在包装层过滤之上——WithFilter(WithFilter(base, k1), k2) 两个键集都
-// 生效。底座不支持下沉时静默降级（边界见 WithFilter godoc）。
+// 生效。构造路径已保证底座实现 AttrKeyMasker（fail-closed）；此处保留
+// 类型断言作为防御（底座不支持时不下沉，不 panic）。
 func (f *filterLogger) WithAttrKeyMask(keys map[string]struct{}) Logger {
 	next := &filterLogger{base: f.base, cfg: f.cfg}
 	if m, ok := f.base.(AttrKeyMasker); ok {

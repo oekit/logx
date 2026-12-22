@@ -80,6 +80,12 @@ func (f *fakeLogger) WithAttrs(_ ...Attr) Logger       { return f }
 func (f *fakeLogger) WithGroup(_ string) Logger        { return f }
 func (f *fakeLogger) SetLevel(_ Level)                 {}
 
+// WithAttrKeyMask 让测试桩满足 AttrKeyMasker（fail-closed 构造要求）：
+// fakeLogger 不渲染持久属性，下沉键集原样返回自身即可（包装层脱敏断言仍走
+// filterLogger）。需要验证「非 AttrKeyMasker base 构造期 panic」的用例使用
+// plainLogger。
+func (f *fakeLogger) WithAttrKeyMask(_ map[string]struct{}) Logger { return f }
+
 func TestFilterKeyRedaction(t *testing.T) {
 	base := &fakeLogger{}
 	l := WithFilter(base, FilterKey("password", "user.token"))
