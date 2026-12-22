@@ -2,6 +2,11 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [v0.19.0] — 2026-12-23
+
+- BREAKING(filter): filterLogger/auditLogger/Delegating 的 AttrKeyMasker 不支持时 fail-loud，嵌套 WithFilter 不再绕过脱敏
+fix: WithGroup("") 按后端语义 no-op；SetDefault/WithFilter/SlogHandler/NewBridgeCore typed-nil 守卫
+
 ## [hlog/v0.3.0] — 2026-12-22
 
 - BREAKING: WithFilter(FilterKey...) 在基座不实现 AttrKeyMasker 时构造期 panic（fail-closed，杜绝持久属性静默绕过脱敏）；仅 FilterFunc 时任意基座可用
