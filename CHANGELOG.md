@@ -2,6 +2,16 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [hlog/v0.3.0] — 2026-12-22
+
+- BREAKING: WithFilter(FilterKey...) 在基座不实现 AttrKeyMasker 时构造期 panic（fail-closed，杜绝持久属性静默绕过脱敏）；仅 FilterFunc 时任意基座可用
+fix(hlog): WithGroup 真正输出组前缀（g.key / a.b.key），保留派生/挂载序与点路径脱敏；新增 group 测试
+
+## [v0.18.0] — 2026-12-22
+
+- BREAKING: WithFilter(FilterKey...) 在基座不实现 AttrKeyMasker 时构造期 panic（fail-closed，杜绝持久属性静默绕过脱敏）；仅 FilterFunc 时任意基座可用
+fix(hlog): WithGroup 真正输出组前缀（g.key / a.b.key），保留派生/挂载序与点路径脱敏；新增 group 测试
+
 ## [hlog/v0.2.0] — 2026-12-22
 
 - BREAKING(std): NewStdLogger 统一为 (service, opts ...StdOption)——删除 NewStdLoggerWith 与变长 level ...Level 兼容形态；更新点用 WithStdLevel
