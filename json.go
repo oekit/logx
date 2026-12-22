@@ -280,11 +280,33 @@ func joinGroups(groups []string) string {
 // ⚠️ joinGroups 对空输入也返回 "."，取前缀一律经本函数（std 后端
 // groupPrefix 方法同款守卫，logx#222 实现期实测；logx#229 渲染面脱敏的
 // 前缀入参同样依赖空串语义——空串才会在 matchMaskKeyScoped 退化裸键匹配）。
+// 空组名按后端语义（slog.Handler.WithGroup("")）no-op：跳过空元素，否则
+// 组链里混入 "" 会拼出 ".user." / "user.." 这类错位前缀（脱敏匹配失效 +
+// 输出 schema 漂移）。正常无空组路径零分配。
 func groupsPrefix(groups []string) string {
 	if len(groups) == 0 {
 		return ""
 	}
-	return joinGroups(groups)
+	hasEmpty := false
+	for _, g := range groups {
+		if g == "" {
+			hasEmpty = true
+			break
+		}
+	}
+	if !hasEmpty {
+		return joinGroups(groups)
+	}
+	cleaned := make([]string, 0, len(groups))
+	for _, g := range groups {
+		if g != "" {
+			cleaned = append(cleaned, g)
+		}
+	}
+	if len(cleaned) == 0 {
+		return ""
+	}
+	return joinGroups(cleaned)
 }
 
 // appendRecordJSON 把有序字段表编码为一个 JSON 对象（不含换行）。

@@ -16,7 +16,7 @@ import (
 // 只限定其后的属性（#192：WithAttrs 在挂载时刻固化当时的组前缀，先于
 // WithGroup 的属性留在组外，与 stdlib slog.Handler 契约对拍一致）。
 func SlogHandler(l Logger) slog.Handler {
-	if l == nil {
+	if isNilLogger(l) {
 		panic("logx: SlogHandler called with nil logger")
 	}
 	return &slogxHandler{l: l}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"reflect"
 	"strings"
 	"sync/atomic"
 )
@@ -205,12 +206,31 @@ func ExtractTrace(ctx context.Context) string {
 	return (*fnPtr)(ctx)
 }
 
+// isNilLogger 报告 l 是否为 nil：既覆盖空接口，也覆盖「接口非 nil、动态
+// 类型为 nil 指针」的 typed nil（如 (*stdLogger)(nil)）。后者 `l == nil`
+// 为 false，但调用方法时会在解引用 receiver 处 panic，且延迟到真正打日志
+// 时才炸——构造/设置入口必须提前拒绝。非指针实现（值类型 Logger）不适用
+// IsNil（其 Kind 不是 nilable）；nilable Kind 逐一检查。
+func isNilLogger(l Logger) bool {
+	if l == nil {
+		return true
+	}
+	v := reflect.ValueOf(l)
+	switch v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return v.IsNil()
+	default:
+		return false
+	}
+}
+
 // SetDefault 设置全局默认 logger 实现。
 // 应在 main.go 中调用，且在使用任何 logx.Info 等函数之前。
-// 传入 nil 是编程错误，直接 panic（否则后续所有日志调用都会 nil panic）。
+// 传入 nil（含 typed nil，如 (*stdLogger)(nil)）是编程错误，直接 panic
+// （否则后续所有日志调用都会 nil panic）。
 // 并发安全，使用 atomic.Pointer 保护。
 func SetDefault(l Logger) {
-	if l == nil {
+	if isNilLogger(l) {
 		panic("logx: SetDefault called with nil logger")
 	}
 	defaultLoggerV.Store(&l)

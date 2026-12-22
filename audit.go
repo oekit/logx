@@ -53,14 +53,12 @@ func (a auditLogger) WithGroup(name string) Logger {
 	return auditLogger{Logger: a.Logger.WithGroup(name)}
 }
 
-// WithAttrKeyMask 实现 AttrKeyMasker（#194）：内部 logger 支持下沉时转发
-// 键集——审计留痕场景同样不得让敏感值绕过过滤直渲；不支持时保持原样
-// （边界见 WithFilter godoc）。
+// WithAttrKeyMask 实现 AttrKeyMasker（#194）：转发键集给内部 logger——
+// 审计留痕场景同样不得让敏感值绕过过滤直渲。内部不支持时 fail-closed
+// panic（同 WithFilter 文案）：auditLogger 恒实现本接口，嵌套 WithFilter
+// 会通过构造期类型断言，静默跳过下沉会让外层 FilterKey 失效。
 func (a auditLogger) WithAttrKeyMask(keys map[string]struct{}) Logger {
-	inner := a.Logger
-	if m, ok := inner.(AttrKeyMasker); ok {
-		inner = m.WithAttrKeyMask(keys)
-	}
+	inner := requireAttrKeyMasker(a.Logger).WithAttrKeyMask(keys)
 	return auditLogger{Logger: inner}
 }
 

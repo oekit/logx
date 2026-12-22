@@ -260,17 +260,19 @@ func (d delegatingLogger) WithGroup(name string) Logger {
 	return delegatingLogger{resolve: func() Logger { return d.resolve().WithGroup(name) }, gate: d.deriveOverride()}
 }
 
-// WithAttrKeyMask 实现 AttrKeyMasker（#194）：解析目标支持下沉时转发键集
-// （每次 resolve 对当下目标施加——Delegating 懒解析，SetDefault 换后端后
-// 新目标同样被下沉）；不支持时保持目标原样（边界见 WithFilter godoc）。
+// WithAttrKeyMask 实现 AttrKeyMasker（#194）：每次 resolve 对当下目标
+// 施加键集——Delegating 懒解析，SetDefault 换后端后新目标同样被下沉。
+//
+// fail-loud：解析目标不实现 AttrKeyMasker 时按 WithFilter 同文案 panic
+// （绝不静默跳过下沉——FilterKey 对目标已挂持久属性会明文落盘，安全控制
+// 静默失效）。构造期先校验当前目标（尽早失败）；运行期 SetDefault 换成
+// 不支持的目标时，解析闭包在下一条日志处继续 panic。只配 FilterFunc 时
+// 不会调用本方法，任意目标（含自定义非 masker Logger）照常可用。
 func (d delegatingLogger) WithAttrKeyMask(keys map[string]struct{}) Logger {
+	requireAttrKeyMasker(d.resolve())
 	return delegatingLogger{
 		resolve: func() Logger {
-			l := d.resolve()
-			if m, ok := l.(AttrKeyMasker); ok {
-				l = m.WithAttrKeyMask(keys)
-			}
-			return l
+			return requireAttrKeyMasker(d.resolve()).WithAttrKeyMask(keys)
 		},
 		gate: d.deriveOverride(),
 	}
