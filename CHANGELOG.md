@@ -2,6 +2,12 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [hlog/v0.3.1] — 2026-12-26
+
+- 修复 hlog 奇数长度 kv 尾键不加组前缀，消除与 std/slog 后端的 schema 分叉（#327、#335）
+
+关联问题单：logx#335。
+
 ## [v0.19.1] — 2026-12-26
 
 - 修复 slog 内置 JSON 降级路径静默丢弃同名用户字段与 _renamed 标记缺失，降级行与正常行统一改名契约；修复 hlog 奇数 kv 尾键组前缀、TraceHandler 组内 trace 键判重与 typed-nil 守卫；ErrAttrs 增加 Kv() panic 隔离，IsHlogBacked 移除 8 层深度上限旁路（#326 #327 #328 #329 #330 #331）
