@@ -3,6 +3,7 @@ package logx
 import (
 	"context"
 	"log/slog"
+	"reflect"
 )
 
 // TraceHandlerOption 配置 TraceHandler。
@@ -36,7 +37,7 @@ func WithTraceKey(key string) TraceHandlerOption {
 //
 //	logger := slog.New(logx.TraceHandler(slog.NewJSONHandler(os.Stdout, nil)))
 func TraceHandler(inner slog.Handler, opts ...TraceHandlerOption) slog.Handler {
-	if inner == nil {
+	if isNilHandler(inner) {
 		panic("logx: TraceHandler called with nil handler")
 	}
 	cfg := &traceHandlerConfig{key: TraceIDFieldKey}
@@ -44,6 +45,23 @@ func TraceHandler(inner slog.Handler, opts ...TraceHandlerOption) slog.Handler {
 		opt(cfg)
 	}
 	return &traceHandler{inner: inner, key: cfg.key}
+}
+
+// isNilHandler 报告 h 是否为 nil：既覆盖空接口，也覆盖「接口非 nil、动态
+// 类型为 nil 指针」的 typed nil（如 (*slog.JSONHandler)(nil)）——后者 == nil
+// 为 false，但首次打日志会在 nil receiver 上解引用 panic（远处才炸）。
+// 与 isNilLogger 同一守卫口径（#330）：构造期必须提前拒绝。
+func isNilHandler(h slog.Handler) bool {
+	if h == nil {
+		return true
+	}
+	v := reflect.ValueOf(h)
+	switch v.Kind() {
+	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
+		return v.IsNil()
+	default:
+		return false
+	}
 }
 
 type traceHandler struct {
@@ -77,6 +95,10 @@ func (h *traceHandler) hasWithKey(key string) bool {
 // WithAttrs/WithGroup 转发 inner 并保持包装——否则派生 handler 丢失注入
 // 能力；带入的键记入 withKeys 供 Handle 去重（#104），WithGroup 则原样
 // 继承父集合（#129，组不新增键）。
+// #330/#328：WithAttrs 带入的 slog.Group 组内键递归收集（与 hasKey 的组
+// 递归对偶）——stdlib 在 WithAttrs 时刻即把组展平为 "req.trace_id"，组内
+// trace 键也属「WithAttrs 带入的字段」，此前只记顶层键导致判重失守、同
+// 一记录出现两个 trace_id。
 func (h *traceHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
 	child := &traceHandler{inner: h.inner.WithAttrs(attrs), key: h.key}
 	if len(h.withKeys) > 0 || len(attrs) > 0 {
@@ -84,11 +106,20 @@ func (h *traceHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
 		for k := range h.withKeys {
 			child.withKeys[k] = struct{}{}
 		}
-		for _, a := range attrs {
-			child.withKeys[a.Key] = struct{}{}
-		}
+		collectWithKeys(child.withKeys, attrs)
 	}
 	return child
+}
+
+// collectWithKeys 递归收集属性键（含 slog.Group 组内子键，#328），口径与
+// hasKey 的记录侧递归一致。
+func collectWithKeys(dst map[string]struct{}, attrs []slog.Attr) {
+	for _, a := range attrs {
+		dst[a.Key] = struct{}{}
+		if a.Value.Kind() == slog.KindGroup {
+			collectWithKeys(dst, a.Value.Group())
+		}
+	}
 }
 
 func (h *traceHandler) WithGroup(name string) slog.Handler {

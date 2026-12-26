@@ -184,13 +184,15 @@ func groupsPrefix(groups []string) string {
 
 // prefixKvs 给 kv 对的键加组前缀（值与非键位原样保留；非 string 键经
 // logx.KeyString 归一，与根包键口径一致）。prefix 为空时零拷贝返回。
+// 奇数长度的尾键同样施加前缀（它也是键，#327）——与根包 prefixedKvs（std
+// 后端）和 slog 分组口径对齐，malformed kv 不再按后端分叉。
 func prefixKvs(prefix string, kvs []any) []any {
 	if prefix == "" || len(kvs) == 0 {
 		return kvs
 	}
 	out := make([]any, len(kvs))
 	copy(out, kvs)
-	for i := 0; i+1 < len(out); i += 2 {
+	for i := 0; i < len(out); i += 2 {
 		out[i] = prefix + logx.KeyString(out[i])
 	}
 	return out

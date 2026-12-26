@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"testing"
 )
 
@@ -37,6 +38,48 @@ type kvCyclicErr struct {
 func (e *kvCyclicErr) Error() string { return "cyclic" }
 func (e *kvCyclicErr) Unwrap() error { return e.self }
 func (e *kvCyclicErr) Kv() []any     { return e.kv }
+
+// kvPanicErr 是 Kv() 实现 panic 的 error（#329 复现形态），内嵌下层链。
+type kvPanicErr struct{ inner error }
+
+func (e *kvPanicErr) Error() string { return "kv panic wrapper" }
+func (e *kvPanicErr) Unwrap() error { return e.inner }
+func (e *kvPanicErr) Kv() []any     { panic("Kv() explodes") }
+
+// TestErrAttrs_KvPanicIsolated（#329）：Kv() 的 panic 不得从 ErrAttrs 调用点
+// 逃逸（与 emit 面 #137 errString 同一纪律）；该层 kv 丢弃并落 !KV_PANIC 占位
+// 标注，链上其余层照常展开。
+func TestErrAttrs_KvPanicIsolated(t *testing.T) {
+	err := &kvPanicErr{inner: &kvWrappedErr{msg: "inner", kv: []any{"user_id", 42}}}
+	var attrs []slog.Attr
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Fatalf("ErrAttrs 逃逸了 Kv() 的 panic: %v", r)
+			}
+		}()
+		attrs = ErrAttrs(err)
+	}()
+
+	foundMarker, foundInner := false, false
+	for _, a := range attrs {
+		if a.Key == errKvPanicKey {
+			foundMarker = true
+			if !strings.Contains(a.Value.String(), "Kv() explodes") {
+				t.Errorf("占位标注应带 panic 值: %v", a)
+			}
+		}
+		if a.Key == "user_id" && fmt.Sprint(a.Value.Any()) == "42" {
+			foundInner = true
+		}
+	}
+	if !foundMarker {
+		t.Errorf("缺 %s 占位标注: %v", errKvPanicKey, attrs)
+	}
+	if !foundInner {
+		t.Errorf("panic 层的内层链 kv 应照常展开: %v", attrs)
+	}
+}
 
 // TestErrAttrs_NilAndNoCarrier 钉住空面：nil、无 KVCarrier 的普通错误、
 // 非 Wrap 包装链一律返回 nil。

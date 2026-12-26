@@ -2,6 +2,7 @@ package logx
 
 import (
 	stderrors "errors"
+	"fmt"
 	"log/slog"
 )
 
@@ -81,7 +82,13 @@ func ErrAttrs(err error) []slog.Attr {
 				return
 			}
 			if c, ok := e.(kvCarrier); ok {
-				if kv := c.Kv(); len(kv) > 0 {
+				// #329：Kv() 的 panic 隔离（与 emit 面 errString #137 同一
+				// 纪律：日志组件不该把调用方打挂）——该层 kv 丢弃并落占位
+				// 标注，链上其余层照常展开。
+				if kv, panicked := kvOf(c); panicked != nil {
+					out = append(out, slog.String(errKvPanicKey,
+						fmt.Sprintf("<kvCarrier.Kv panicked: %v>", panicked)))
+				} else if len(kv) > 0 {
 					out = appendKvAttrs(out, kv)
 				}
 			}
@@ -102,6 +109,21 @@ func ErrAttrs(err error) []slog.Attr {
 	}
 	walk(err)
 	return out
+}
+
+// errKvPanicKey 是 kvCarrier.Kv() panic 隔离的占位标注键（#329）：该层 kv
+// 不可得，但仍要留下可 grep 的异常信号（对齐 errString 的占位串口径）。
+const errKvPanicKey = "!KV_PANIC"
+
+// kvOf 取一层 kvCarrier 的 kv 对并隔离 Kv() 的 panic（#329）：panic 值经
+// 第二个返回值带出，该层 kv 置 nil；正常返回 panicked 为 nil。
+func kvOf(c kvCarrier) (kv []any, panicked any) {
+	defer func() {
+		if r := recover(); r != nil {
+			kv, panicked = nil, r
+		}
+	}()
+	return c.Kv(), nil
 }
 
 // appendKvAttrs 把一节点的 kv 对展开追加进 attrs。奇数长度时末尾孤值落

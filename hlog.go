@@ -2,6 +2,7 @@ package logx
 
 import (
 	"fmt"
+	"reflect"
 	"strings"
 )
 
@@ -19,20 +20,34 @@ type HlogBacked interface {
 //
 // #106：此前只做一层标记接口断言——WithFilter/Delegating/audit 包装一层后
 // 断言静默失败，递归防御在最常见的包装用法下失效。现在沿 Unwrap() 链
-// 向下钻取（层数上限 8，防自环包装），logx 自带包装器均已实现 Unwrap；
-// 三方包装器实现 `Unwrap() Logger` 即可参与探测。
+// 向下钻取，logx 自带包装器均已实现 Unwrap；三方包装器实现
+// `Unwrap() Logger` 即可参与探测。
+//
+// #331：8 层深度上限本是防自环包装，但它同时是递归防御的旁路——hlog 后端
+// 外包 9 层 WithFilter 后返回 false，kitexlog.NewLogger 静默放行必炸
+// adapter。改为带已访集合的遍历：环出现即停（返回 false），无深度上限。
 func IsHlogBacked(l Logger) bool {
-	for range 8 {
+	var seen map[Logger]struct{}
+	for l != nil {
 		if _, ok := l.(HlogBacked); ok {
 			return true
+		}
+		// 已访集合防自环；仅可比较动态类型可作 map 键（logx 包装器与常见
+		// 三方包装器均是指针/可比较值类型）。
+		if reflect.TypeOf(l).Comparable() {
+			if seen == nil {
+				seen = make(map[Logger]struct{})
+			}
+			if _, ok := seen[l]; ok {
+				return false
+			}
+			seen[l] = struct{}{}
 		}
 		u, ok := l.(interface{ Unwrap() Logger })
 		if !ok {
 			return false
 		}
-		if l = u.Unwrap(); l == nil {
-			return false
-		}
+		l = u.Unwrap()
 	}
 	return false
 }

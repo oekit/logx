@@ -74,6 +74,29 @@ func TestIsHlogBacked_ThroughWrappers(t *testing.T) {
 	}
 }
 
+// TestIsHlogBacked_DeepWrapperNoDepthCap（#331）：8 层 Unwrap 深度上限构成
+// 递归防御旁路——hlog 后端外包 9 层 WithFilter 后 IsHlogBacked 返回 false，
+// kitexlog.NewLogger 静默放行必炸 adapter。钉住：无深度上限、环仍终止、
+// 非 hlog 底座不误报。
+func TestIsHlogBacked_DeepWrapperNoDepthCap(t *testing.T) {
+	base := fakeHlogBacked{NewStdLogger("svc")}
+	var deep Logger = base
+	for range 12 {
+		deep = WithFilter(deep, FilterKey("password"))
+	}
+	if !IsHlogBacked(deep) {
+		t.Fatal("IsHlogBacked(12 层 WithFilter 包 hlog 后端) = false，深度上限旁路未封死")
+	}
+
+	nonHlog := NewStdLogger("svc")
+	for range 12 {
+		nonHlog = WithFilter(nonHlog, FilterKey("password"))
+	}
+	if IsHlogBacked(nonHlog) {
+		t.Fatal("12 层包装的 std 后端误报为 hlog-backed")
+	}
+}
+
 // TestIsHlogBacked_GuardSemanticsThroughWrapper 复现 kitexlog.NewLogger 的
 // 递归防御检查（同款 IsHlogBacked + panic 语义）：包装形态下防御必须
 // 触发、非 hlog 后端不得误伤。
