@@ -139,17 +139,6 @@ func setFieldPrefixed(fields []jsonField, prefix, key string, v any) []jsonField
 	return append(fields, nf)
 }
 
-// setFieldIfAbsent 落一个字段，已存在时保留原值（#100 降级路径的
-// 「框架字段/先到字段优先」语义）。
-func setFieldIfAbsent(fields []jsonField, key string, v any) []jsonField {
-	for i := range fields {
-		if fields[i].key == key {
-			return fields
-		}
-	}
-	return append(fields, jsonField{key: key, val: v})
-}
-
 // emitBuiltinJSON 渲染内置 JSON 记录并写 stdout（无注入 Handler 时的路径）。
 //
 // 框架字段名集合（#68）：time/level/message/service/trace_id/caller 由本函数
@@ -386,7 +375,10 @@ func fieldAsString(f jsonField) (string, bool) {
 // 序列化失败（NaN/channel/func/循环引用等不可序列化值）：降级为纯字符串输出，
 // 绝不静默丢弃整条日志。降级不脱钩（#100）：service/trace_id/caller 取自
 // 已发布字段，WithAttrs 持久属性逐键平铺（值统一转字符串）——一条 NaN 不该
-// 让整条日志失去可检索性。框架降级字段优先，用户同名键让位。
+// 让整条日志失去可检索性。#326：用户持久属性与降级行自有字段同名时复用
+// 正常路径改名契约（reservedFields 命中改 "_key" 落地并追加 _renamed 标记），
+// 不再静默丢用户数据；marshalErr/rawKv 并入 reservedFields 保证正常行同键
+// 同一改名结果（两面键空间闭合）。
 // #193：降级行补发布 time 框架字段（与正常行 schema 归一——JSONL 下游对
 // 降级行取事件时间不再退化为采集时间）；rawKv 的 kv 键施加当前组前缀
 // （与正常路径 put 同一口径，同一条带组 logger 的正常行/降级行不再同字段
@@ -417,8 +409,28 @@ func marshalFallback(fields []jsonField, ts time.Time, level Level, msg string, 
 			break
 		}
 	}
+	// 用户持久属性与降级行自有字段同名时复用正常路径的改名契约（#326：
+	// 命中 reservedFields 改 "_key" 落地并记入 _renamed，不再静默丢弃）。
+	setOut := func(key string, v any) {
+		for i := range out {
+			if out[i].key == key {
+				out[i] = jsonField{key: key, val: v}
+				return
+			}
+		}
+		out = append(out, jsonField{key: key, val: v})
+	}
+	var renamed []string
 	for _, a := range attrs {
-		out = setFieldIfAbsent(out, a.Key, fmt.Sprintf("%v", a.Value))
+		key, val := a.Key, fmt.Sprintf("%v", a.Value)
+		if reservedFields[key] {
+			renamed = append(renamed, key)
+			key = "_" + key // 与正常路径 put 同口径：改名键覆盖用户自造的同名 "_" 键
+		}
+		setOut(key, val)
+	}
+	if len(renamed) > 0 {
+		setOut("_renamed", renamed)
 	}
 
 	buf := make([]byte, 0, 256)
@@ -429,6 +441,17 @@ func marshalFallback(fields []jsonField, ts time.Time, level Level, msg string, 
 		}
 		buf = appendJSONString(buf, f.key)
 		buf = append(buf, ':')
+		if rn, ok := f.val.([]string); ok {
+			buf = append(buf, '[')
+			for j, s := range rn {
+				if j > 0 {
+					buf = append(buf, ',')
+				}
+				buf = appendJSONString(buf, s)
+			}
+			buf = append(buf, ']')
+			continue
+		}
 		buf = appendJSONString(buf, f.val.(string))
 	}
 	return append(buf, '}')
@@ -583,10 +606,13 @@ func appendJSONEscaped(dst []byte, s string) ([]byte, bool) {
 }
 
 // reservedFields 是内置 JSON 路径的框架字段名集合（#68/#87）。
-// 初始化后只读，并发访问安全。
+// #326：并入降级行自有字段 marshalErr/rawKv——正常行与降级行对同名用户键
+// 统一走改名契约（"_key" + _renamed 标记），逐键同结果，不再出现正常行
+// 裸键保留、降级行整键丢弃的 schema 分叉。初始化后只读，并发访问安全。
 var reservedFields = map[string]bool{
 	"time": true, "level": true, "message": true,
 	"service": true, TraceIDFieldKey: true, "caller": true,
+	"marshalErr": true, "rawKv": true,
 }
 
 // htmlSafeSet 标记 ASCII 码位是否无需转义（encoding/json safeSet 同表）：

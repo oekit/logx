@@ -62,6 +62,78 @@ func TestSlogFallback_GroupedRawKvPrefix(t *testing.T) {
 	}
 }
 
+// TestSlogFallback_PreservesUserReservedCollisions（#326）：正常路径把与框架
+// 字段同名的用户属性改名 "_time" 落地并打 _renamed 标记；降级路径此前用
+// setFieldIfAbsent 整键丢弃用户值且标记不落。钉住：降级行与正常行对同一
+// 用户属性给出同一改名结果（_time/_marshalErr/_rawKv + _renamed）。
+func TestSlogFallback_PreservesUserReservedCollisions(t *testing.T) {
+	read, _ := captureStdout(t)
+	l := NewSlogLogger("svc").WithAttrs(
+		Attr{Key: "time", Value: "USER-TIME"},
+		Attr{Key: "marshalErr", Value: "USER-MARSHALERR"},
+		Attr{Key: "rawKv", Value: "USER-RAWKV"},
+	)
+	l.Info("boom", "bad", math.NaN())
+
+	rec := readJSONRecord(t, read())
+	for key, want := range map[string]string{
+		"_time":       "USER-TIME",
+		"_marshalErr": "USER-MARSHALERR",
+		"_rawKv":      "USER-RAWKV",
+	} {
+		if rec[key] != want {
+			t.Errorf("降级行用户改名数据丢失 %s=%v, want %s", key, rec[key], want)
+		}
+	}
+	if me, _ := rec["marshalErr"].(string); me == "" || me == "USER-MARSHALERR" {
+		t.Errorf("降级行框架 marshalErr 应保留框架值: %v", rec["marshalErr"])
+	}
+	renamed, ok := rec["_renamed"].([]any)
+	if !ok {
+		t.Fatalf("降级行缺 _renamed 标记: %v", rec)
+	}
+	for _, want := range []string{"time", "marshalErr", "rawKv"} {
+		found := false
+		for _, v := range renamed {
+			if v == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("_renamed 缺 %q: %v", want, renamed)
+		}
+	}
+}
+
+// TestSlogNormal_UserMarshalErrRawKvRenamed（#326）：marshalErr/rawKv 并入
+// reservedFields 后，正常行对这两个用户键同样改名落地并打 _renamed——与
+// 降级行同一 schema，两面键空间闭合。
+func TestSlogNormal_UserMarshalErrRawKvRenamed(t *testing.T) {
+	read, _ := captureStdout(t)
+	NewSlogLogger("svc").WithAttrs(
+		Attr{Key: "marshalErr", Value: "USER-MARSHALERR"},
+		Attr{Key: "rawKv", Value: "USER-RAWKV"},
+	).Info("ok")
+
+	rec := readJSONRecord(t, read())
+	if rec["_marshalErr"] != "USER-MARSHALERR" {
+		t.Errorf("正常行 marshalErr 用户值应改名落地: _marshalErr=%v", rec["_marshalErr"])
+	}
+	if rec["_rawKv"] != "USER-RAWKV" {
+		t.Errorf("正常行 rawKv 用户值应改名落地: _rawKv=%v", rec["_rawKv"])
+	}
+	if _, leaked := rec["marshalErr"]; leaked {
+		t.Errorf("正常行不应再出现用户裸键 marshalErr: %v", rec)
+	}
+	if _, leaked := rec["rawKv"]; leaked {
+		t.Errorf("正常行不应再出现用户裸键 rawKv: %v", rec)
+	}
+	if _, ok := rec["_renamed"].([]any); !ok {
+		t.Errorf("正常行缺 _renamed 标记: %v", rec)
+	}
+}
+
 // TestSlogFallback_GroupedTimeConsistency 钉住降级行与正常行 time 同一
 // 渲染口径（RFC3339Nano，同一时间布局常量）。
 func TestSlogFallback_GroupedTimeConsistency(t *testing.T) {

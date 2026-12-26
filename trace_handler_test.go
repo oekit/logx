@@ -148,6 +148,46 @@ func TestTraceHandler_NoDuplicateFromWithThenWithGroup(t *testing.T) {
 	}
 }
 
+// TestTraceHandler_NoDuplicateFromWithAttrsGroup（#328）：WithAttrs 携带
+// slog.Group 且组内含 trace 键时，组内键属「WithAttrs 带入的字段」（stdlib
+// 在 WithAttrs 时刻即展平为 "req.trace_id"）。此前 withKeys 只记顶层键，
+// 判重失守，同一记录出现两个 trace_id。
+func TestTraceHandler_NoDuplicateFromWithAttrsGroup(t *testing.T) {
+	installExtractor(t)
+	var buf bytes.Buffer
+	base := TraceHandler(slog.NewJSONHandler(&buf, nil))
+	logger := slog.New(base.WithAttrs([]slog.Attr{
+		slog.Group("req", slog.String("trace_id", "mounted")),
+	}))
+
+	ctx := withTrace(context.Background(), "from-ctx")
+	logger.InfoContext(ctx, "hello")
+
+	out := buf.String()
+	if n := strings.Count(out, `"trace_id"`); n != 1 {
+		t.Fatalf("trace_id 出现 %d 次, want 1: %s", n, out)
+	}
+	if !strings.Contains(out, `"req":{"trace_id":"mounted"}`) {
+		t.Fatalf("WithAttrs(Group) 内 trace_id 应保留: %s", out)
+	}
+	if strings.Contains(out, "from-ctx") {
+		t.Fatalf("组内已有 trace_id 时不应再注入 ctx 值: %s", out)
+	}
+}
+
+// TestTraceHandler_TypedNilPanics（#330）：typed-nil slog.Handler（接口非
+// nil、动态指针 nil）此前构造期放行，首次打日志在 nil receiver 上 panic；
+// 与 isNilLogger 同款守卫——构造期 fail-fast。
+func TestTraceHandler_TypedNilPanics(t *testing.T) {
+	var typedNil slog.Handler = (*slog.JSONHandler)(nil)
+	defer func() {
+		if recover() == nil {
+			t.Fatal("TraceHandler(typed-nil) 应在构造期 panic")
+		}
+	}()
+	TraceHandler(typedNil)
+}
+
 // TestTraceHandler_WithGroupThenWithAttrs_KeepsDedup（#129 同链路延伸）：
 // WithGroup 继承的 withKeys 必须继续参与后续 WithAttrs 的合并——多级派生
 // 链（With → WithGroup → With）上判重不因中间的 WithGroup 断链。

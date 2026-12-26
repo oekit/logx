@@ -36,6 +36,24 @@ func TestHlogLogger_WithGroup_PrefixesKv(t *testing.T) {
 	}
 }
 
+// TestHlogLogger_WithGroup_OddKvTailKeyPrefix（#327）：奇数长度 kv 的尾键
+// （无配对值）同样施加组前缀——std/slog 后端 prefixedKvs 用 i < len，hlog
+// 此前用 i+1 < len 导致尾键裸奔，跨后端 schema 分叉。钉住 g.lonely=(MISSING)。
+func TestHlogLogger_WithGroup_OddKvTailKeyPrefix(t *testing.T) {
+	var buf syncBuffer
+	hlog.SetOutput(&buf)
+	t.Cleanup(func() { hlog.SetLogger(hlog.DefaultLogger()) })
+
+	NewHlogLogger("svc-grp").WithGroup("g").Info("msg", "lonely")
+	out := buf.String()
+	if !strings.Contains(out, "g.lonely=(MISSING)") {
+		t.Fatalf("奇数 kv 尾键未施加组前缀: %q", out)
+	}
+	if strings.Contains(out, " lonely=(MISSING)") {
+		t.Fatalf("奇数 kv 尾键不应裸奔: %q", out)
+	}
+}
+
 // TestHlogLogger_WithGroup_MountOrder 钉住挂载时刻语义（logx #192/#222）：
 // WithAttrs 先于 WithGroup 的属性留在组外，之后的属性与调用 kv 进组。
 func TestHlogLogger_WithGroup_MountOrder(t *testing.T) {
