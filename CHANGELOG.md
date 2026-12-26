@@ -2,6 +2,12 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [v0.19.1] — 2026-12-26
+
+- 修复 slog 内置 JSON 降级路径静默丢弃同名用户字段与 _renamed 标记缺失，降级行与正常行统一改名契约；修复 hlog 奇数 kv 尾键组前缀、TraceHandler 组内 trace 键判重与 typed-nil 守卫；ErrAttrs 增加 Kv() panic 隔离，IsHlogBacked 移除 8 层深度上限旁路（#326 #327 #328 #329 #330 #331）
+
+关联问题单：logx#326、logx#327、logx#328、logx#329、logx#330、logx#331。
+
 ## [v0.19.0] — 2026-12-23
 
 - BREAKING(filter): filterLogger/auditLogger/Delegating 的 AttrKeyMasker 不支持时 fail-loud，嵌套 WithFilter 不再绕过脱敏
