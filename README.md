@@ -25,7 +25,7 @@ hertz/kitex/zap/zerolog/logrus 会进所有消费者的依赖图；拆分后只 
 |---|---|---|---|---|
 | `./` | `github.com/oekit/logx` | 统一门面 + std/slog 后端 | 无 | `go get github.com/oekit/logx@v0.19.1` |
 | `./sink/` | `github.com/oekit/logx/sink` | Sink/FileSink/RotatingSink/MultiSink 多目标输出 | lumberjack | `go get github.com/oekit/logx/sink@v0.1.4` |
-| `./hlog/` | `github.com/oekit/logx/hlog` | Hertz hlog 后端适配 | cloudwego/hertz | `go get github.com/oekit/logx/hlog@v0.3.0` |
+| `./hlog/` | `github.com/oekit/logx/hlog` | Hertz hlog 后端适配 | cloudwego/hertz | `go get github.com/oekit/logx/hlog@v0.3.1` |
 | `./hertzlog/` | `github.com/oekit/logx/hertzlog` | hertz-contrib logrus/zap/zerolog/slog 桥接 | hertz + hertz-contrib/logger/* + logrus/zap/zerolog | `go get github.com/oekit/logx/hertzlog@v0.2.1` |
 | `./kitexlog/` | `github.com/oekit/logx/kitexlog` | Kitex klog→logx 桥接（自 oekit/kitex 迁入） | cloudwego/kitex | `go get github.com/oekit/logx/kitexlog@v0.1.14` |
 
