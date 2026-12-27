@@ -2,6 +2,12 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [v0.19.3] — 2026-12-28
+
+- fix: FormatWithTraceID 零实参走 sprintf 单源，修复 hlog printf 伪影（#346）
+
+关联问题单：logx#346。
+
 ## [v0.19.2] — 2026-12-27
 
 - filter: SlogHandler WithGroup 组名键走点边界后缀匹配，脱敏在桥接路径闭合（#339）
