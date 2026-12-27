@@ -23,6 +23,13 @@ type filterConfig struct {
 // %v 归一成键名再比对（与后端 emit 侧的键口径一致——emit 侧会
 // fmt.Sprintf("%v") 稳定成键，此前非 string 键完全不可脱敏）。
 //
+// 匹配面含点边界后缀（logx#339）：键名已由外部拍平点路径组段时（如
+// slog.Handler 桥把 slog.WithGroup("req") 物化成 "req.password"），裸键
+// 配置 "password" 命中的是该点路径的尾段——语义等同于「裸键配置保护任意
+// 命名空间下的裸键」。相应误命中面：配置本身含点的字面量键（如
+// "user.password"）会同时命中更深命名空间下的同名点路径后缀
+// （"x.user.password"），方向为多脱敏（fail-closed）。
+//
 // 注意：FilterKey 只作用于 kv/Attr 的**值**；printf 路径无键名，不脱敏
 // （见 WithFilter 的警告，#80）。
 func FilterKey(keys ...string) FilterOption {
@@ -73,10 +80,21 @@ func matchMaskKeyScoped(keys map[string]struct{}, prefix, key string) bool {
 	if MatchMaskKey(keys, key) {
 		return true
 	}
-	if prefix == "" {
-		return false
+	if prefix != "" && MatchMaskKey(keys, prefix+key) {
+		return true
 	}
-	return MatchMaskKey(keys, prefix+key)
+	// logx#339：键名已携带外部拍平的点路径组段时（SlogHandler 桥把 slog
+	// WithGroup("req") 物化成 "req.password"，组链对 logx 自身不可见），
+	// 裸键配置按点边界后缀匹配——「裸键配置保护任意命名空间下的裸键」。
+	// 误命中面：配置本身含点的字面量键（如 "user.password"）会命中外层
+	// 更深命名空间下的同名点路径后缀（"x.user.password"），属 fail-closed
+	// 方向（多脱敏不回退）。
+	for i := 0; i < len(key); i++ {
+		if key[i] == '.' && MatchMaskKey(keys, key[i+1:]) {
+			return true
+		}
+	}
+	return false
 }
 
 // MaskKvs 返回键命中脱敏键集的 kv 拷贝（值替换为 "***"）。未命中任何键时
@@ -338,7 +356,8 @@ func (f *filterLogger) droppedf(format string, args ...any) bool {
 	if f.cfg.drop == nil {
 		return false
 	}
-	return f.cfg.drop(fmt.Sprintf(format, args...), nil)
+	// logx#341：与后端共用 sprintf 助手，drop 评估看到的文本与落盘一致。
+	return f.cfg.drop(sprintf(format, args...), nil)
 }
 
 // 四组日志方法前置实例级下限预检（#81）：SetLevel 记录在 wrapper 自身，

@@ -268,7 +268,10 @@ func (l *stdLogger) logf(level Level, ctx context.Context, format string, args .
 	}
 	prefix := l.buildPrefix(ctx, level)
 
-	msg := fmt.Sprintf(format, args...)
+	// logx#341：与 slog 后端共用 sprintf 助手（零实参短路语义），printf
+	// 语义单一真源——此前无条件 fmt.Sprintf 对零实参残缺 format 追加
+	// "%!(NOVERB)"，两内置后端输出分叉。
+	msg := sprintf(format, args...)
 	// printf 路径同样携带持久属性（#77）：此前 logf 不合并 l.Attrs——同一
 	// logger 上 Info 带 request_id、Infof 不带，字段面按方法族分裂，依赖
 	// 持久属性做审计/追踪的调用方在 printf 路径静默丢字段。

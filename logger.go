@@ -179,9 +179,20 @@ func ParseLogLevelOr(s string, def Level) Level {
 // 而是由 trace_id 的提供方主动向 logx 注册提取逻辑。
 var traceExtractor atomic.Pointer[func(context.Context) string]
 
+// traceExtractorPanicReported 是提取器 panic 一次性 stderr 报告的标记
+// （logx#340，同 writeStdout 的 once-report 形态）：只报一次避免每条日志
+// 都写 stderr 形成二次风暴。
+var traceExtractorPanicReported atomic.Bool
+
 // SetTraceExtractor 注册从 context 提取 trace_id 的函数。
 // 应由 trace_id 的所有者（如 middleware/traceid）在包 init 时调用。
 // 传入 nil 可清除已注册的提取器。
+//
+// panic 隔离（logx#340）：提取器由三方包注册、不属 logx 代码，其 panic
+// 在 [ExtractTrace] 内被 recover 隔离——该条日志按空 trace_id 正常输出，
+// 不向日志调用点逃逸打挂调用方 goroutine（与 #137 error.Error() /
+// #329 kvCarrier.Kv() 同一纪律）；首次 panic 向 stderr 报告一次（带
+// panic 值，可 grep 定位），后续 panic 静默隔离。
 func SetTraceExtractor(fn func(context.Context) string) {
 	if fn == nil {
 		traceExtractor.Store(nil)
@@ -195,7 +206,11 @@ func SetTraceExtractor(fn func(context.Context) string) {
 // ctx 为 nil 时同样返回空字符串（#97）：注册提取器后 nil ctx 若原样传入
 // 用户提取器，提取器里的 ctx.Value(...) 会 nil 解引用 panic——错误处理
 // 路径上 `if err != nil { logx.CtxError(ctx, ...) }` 的 ctx 常常就是 nil。
-func ExtractTrace(ctx context.Context) string {
+//
+// panic 隔离（logx#340）：提取器 panic 被 recover 隔离并返回空字符串（该条
+// 日志照常输出，trace_id 缺省省略），首次 panic 向 stderr 报告一次（带 panic
+// 值），不向调用方 goroutine 逃逸。
+func ExtractTrace(ctx context.Context) (traceID string) {
 	if ctx == nil {
 		return ""
 	}
@@ -203,6 +218,15 @@ func ExtractTrace(ctx context.Context) string {
 	if fnPtr == nil {
 		return ""
 	}
+	defer func() {
+		if r := recover(); r != nil {
+			traceID = ""
+			if traceExtractorPanicReported.CompareAndSwap(false, true) {
+				fmt.Fprintf(os.Stderr,
+					"logx: trace extractor panicked (本报告仅一次，后续 panic 静默隔离; trace_id 省略): %v\n", r)
+			}
+		}
+	}()
 	return (*fnPtr)(ctx)
 }
 
