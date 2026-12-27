@@ -356,7 +356,8 @@ func (f *filterLogger) droppedf(format string, args ...any) bool {
 	if f.cfg.drop == nil {
 		return false
 	}
-	return f.cfg.drop(fmt.Sprintf(format, args...), nil)
+	// logx#341：与后端共用 sprintf 助手，drop 评估看到的文本与落盘一致。
+	return f.cfg.drop(sprintf(format, args...), nil)
 }
 
 // 四组日志方法前置实例级下限预检（#81）：SetLevel 记录在 wrapper 自身，
