@@ -44,6 +44,20 @@ func TestFormatWithTraceID(t *testing.T) {
 			args:    []any{500, true},
 			want:    "[trace=t-2] code=500 ok=true",
 		},
+		{
+			name:    "logx#346 零实参尾随裸 % 原样保留",
+			traceID: "",
+			format:  "progress 99%",
+			args:    nil,
+			want:    "progress 99%",
+		},
+		{
+			name:    "logx#346 零实参裸动词原样保留且加 trace 前缀",
+			traceID: "t-3",
+			format:  "value %d missing",
+			args:    nil,
+			want:    "[trace=t-3] value %d missing",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
