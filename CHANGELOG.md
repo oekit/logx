@@ -2,6 +2,14 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [v0.19.2] — 2026-12-27
+
+- filter: SlogHandler WithGroup 组名键走点边界后缀匹配，脱敏在桥接路径闭合（#339）
+- ExtractTrace 隔离注册提取器 panic，首报一次并保持日志输出（#340）
+- std 与 slog printf 零实参语义对齐，共用 sprintf 助手（#341）
+
+关联问题单：logx#339、logx#340、logx#341。
+
 ## [hlog/v0.3.1] — 2026-12-26
 
 - 修复 hlog 奇数长度 kv 尾键不加组前缀，消除与 std/slog 后端的 schema 分叉（#327、#335）
