@@ -360,8 +360,13 @@ func CtxErrorf(ctx context.Context, format string, args ...any) {
 }
 
 // FormatWithTraceID 格式化带 trace_id 的日志前缀。
+//
+// logx#346：消息格式化与 std/slog/filter 统一走 sprintf 助手（#341 零实参
+// 短路语义：len(args)==0 时 format 原样返回）。此前无条件 fmt.Sprintf 令
+// hlog 的 4 个 printf 方法（经本函数格式化）与根包导出 API 对零实参且含
+// % 的 format 追加 "%!(NOVERB)"/"%!d(MISSING)" 伪影，与 std/slog 输出分叉。
 func FormatWithTraceID(traceID, format string, args ...any) string {
-	msg := fmt.Sprintf(format, args...)
+	msg := sprintf(format, args...)
 	if traceID != "" {
 		return fmt.Sprintf("[trace=%s] %s", traceID, msg)
 	}
