@@ -318,7 +318,11 @@ func (l *hlogLogger) Errorf(format string, args ...any) {
 
 func (l *hlogLogger) CtxDebug(ctx context.Context, msg string, keysAndValues ...any) {
 	l.emitf(ctx, logx.LevelDebug, func(ctx context.Context, traceID string) {
-		kv := l.formatKV(keysAndValues...)
+		// logx#352：msg 与 kv 渲染面统一转义控制字符（CR→\r、LF→\n 字面量，
+		// 其余 C0/DEL→\xNN）——hlog 缺省后端不转义，用户可控字符串可把一条
+		// 事件伪造成多条物理行（与 #351 std 后端同根因的姊妹渲染面）。
+		kv := logx.EscapeControl(l.formatKV(keysAndValues...))
+		msg = logx.EscapeControl(msg)
 		if traceID != "" {
 			hlog.CtxDebugf(ctx, "[trace=%s] %s %s %s", traceID, l.Prefix(), msg, kv)
 			return
@@ -329,7 +333,11 @@ func (l *hlogLogger) CtxDebug(ctx context.Context, msg string, keysAndValues ...
 
 func (l *hlogLogger) CtxInfo(ctx context.Context, msg string, keysAndValues ...any) {
 	l.emitf(ctx, logx.LevelInfo, func(ctx context.Context, traceID string) {
-		kv := l.formatKV(keysAndValues...)
+		// logx#352：msg 与 kv 渲染面统一转义控制字符（CR→\r、LF→\n 字面量，
+		// 其余 C0/DEL→\xNN）——hlog 缺省后端不转义，用户可控字符串可把一条
+		// 事件伪造成多条物理行（与 #351 std 后端同根因的姊妹渲染面）。
+		kv := logx.EscapeControl(l.formatKV(keysAndValues...))
+		msg = logx.EscapeControl(msg)
 		if traceID != "" {
 			hlog.CtxInfof(ctx, "[trace=%s] %s %s %s", traceID, l.Prefix(), msg, kv)
 			return
@@ -340,7 +348,11 @@ func (l *hlogLogger) CtxInfo(ctx context.Context, msg string, keysAndValues ...a
 
 func (l *hlogLogger) CtxWarn(ctx context.Context, msg string, keysAndValues ...any) {
 	l.emitf(ctx, logx.LevelWarn, func(ctx context.Context, traceID string) {
-		kv := l.formatKV(keysAndValues...)
+		// logx#352：msg 与 kv 渲染面统一转义控制字符（CR→\r、LF→\n 字面量，
+		// 其余 C0/DEL→\xNN）——hlog 缺省后端不转义，用户可控字符串可把一条
+		// 事件伪造成多条物理行（与 #351 std 后端同根因的姊妹渲染面）。
+		kv := logx.EscapeControl(l.formatKV(keysAndValues...))
+		msg = logx.EscapeControl(msg)
 		if traceID != "" {
 			hlog.CtxWarnf(ctx, "[trace=%s] %s %s %s", traceID, l.Prefix(), msg, kv)
 			return
@@ -351,7 +363,11 @@ func (l *hlogLogger) CtxWarn(ctx context.Context, msg string, keysAndValues ...a
 
 func (l *hlogLogger) CtxError(ctx context.Context, msg string, keysAndValues ...any) {
 	l.emitf(ctx, logx.LevelError, func(ctx context.Context, traceID string) {
-		kv := l.formatKV(keysAndValues...)
+		// logx#352：msg 与 kv 渲染面统一转义控制字符（CR→\r、LF→\n 字面量，
+		// 其余 C0/DEL→\xNN）——hlog 缺省后端不转义，用户可控字符串可把一条
+		// 事件伪造成多条物理行（与 #351 std 后端同根因的姊妹渲染面）。
+		kv := logx.EscapeControl(l.formatKV(keysAndValues...))
+		msg = logx.EscapeControl(msg)
 		if traceID != "" {
 			hlog.CtxErrorf(ctx, "[trace=%s] %s %s %s", traceID, l.Prefix(), msg, kv)
 			return
@@ -369,8 +385,10 @@ func (l *hlogLogger) CtxError(ctx context.Context, msg string, keysAndValues ...
 
 func (l *hlogLogger) CtxDebugf(ctx context.Context, format string, args ...any) {
 	l.emitf(ctx, logx.LevelDebug, func(ctx context.Context, traceID string) {
-		msg := logx.FormatWithTraceID(traceID, format, args...)
-		if pfx := l.attrPrefix(); pfx != "" {
+		// logx#352：printf 产物（先去掉单个尾部换行，与 std 后端同口径）与
+		// 持久属性串同样转义控制字符，一条事件恒占一个物理行。
+		msg := logx.EscapeControl(strings.TrimSuffix(logx.FormatWithTraceID(traceID, format, args...), "\n"))
+		if pfx := logx.EscapeControl(l.attrPrefix()); pfx != "" {
 			hlog.CtxDebugf(ctx, "%s %s %s", l.Prefix(), msg, pfx)
 			return
 		}
@@ -380,8 +398,10 @@ func (l *hlogLogger) CtxDebugf(ctx context.Context, format string, args ...any) 
 
 func (l *hlogLogger) CtxInfof(ctx context.Context, format string, args ...any) {
 	l.emitf(ctx, logx.LevelInfo, func(ctx context.Context, traceID string) {
-		msg := logx.FormatWithTraceID(traceID, format, args...)
-		if pfx := l.attrPrefix(); pfx != "" {
+		// logx#352：printf 产物（先去掉单个尾部换行，与 std 后端同口径）与
+		// 持久属性串同样转义控制字符，一条事件恒占一个物理行。
+		msg := logx.EscapeControl(strings.TrimSuffix(logx.FormatWithTraceID(traceID, format, args...), "\n"))
+		if pfx := logx.EscapeControl(l.attrPrefix()); pfx != "" {
 			hlog.CtxInfof(ctx, "%s %s %s", l.Prefix(), msg, pfx)
 			return
 		}
@@ -391,8 +411,10 @@ func (l *hlogLogger) CtxInfof(ctx context.Context, format string, args ...any) {
 
 func (l *hlogLogger) CtxWarnf(ctx context.Context, format string, args ...any) {
 	l.emitf(ctx, logx.LevelWarn, func(ctx context.Context, traceID string) {
-		msg := logx.FormatWithTraceID(traceID, format, args...)
-		if pfx := l.attrPrefix(); pfx != "" {
+		// logx#352：printf 产物（先去掉单个尾部换行，与 std 后端同口径）与
+		// 持久属性串同样转义控制字符，一条事件恒占一个物理行。
+		msg := logx.EscapeControl(strings.TrimSuffix(logx.FormatWithTraceID(traceID, format, args...), "\n"))
+		if pfx := logx.EscapeControl(l.attrPrefix()); pfx != "" {
 			hlog.CtxWarnf(ctx, "%s %s %s", l.Prefix(), msg, pfx)
 			return
 		}
@@ -402,8 +424,10 @@ func (l *hlogLogger) CtxWarnf(ctx context.Context, format string, args ...any) {
 
 func (l *hlogLogger) CtxErrorf(ctx context.Context, format string, args ...any) {
 	l.emitf(ctx, logx.LevelError, func(ctx context.Context, traceID string) {
-		msg := logx.FormatWithTraceID(traceID, format, args...)
-		if pfx := l.attrPrefix(); pfx != "" {
+		// logx#352：printf 产物（先去掉单个尾部换行，与 std 后端同口径）与
+		// 持久属性串同样转义控制字符，一条事件恒占一个物理行。
+		msg := logx.EscapeControl(strings.TrimSuffix(logx.FormatWithTraceID(traceID, format, args...), "\n"))
+		if pfx := logx.EscapeControl(l.attrPrefix()); pfx != "" {
 			hlog.CtxErrorf(ctx, "%s %s %s", l.Prefix(), msg, pfx)
 			return
 		}
