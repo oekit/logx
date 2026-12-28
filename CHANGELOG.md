@@ -2,6 +2,18 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [hlog/v0.3.2] — 2026-12-28
+
+- 新增 EscapeControl 并对 std 后端 msg/属性值转义 CR/LF 等控制字符（#351）；hlog 后端 8 个 Ctx* 写路径同步转义（#352）
+
+关联问题单：logx#351、logx#352。
+
+## [v0.20.0] — 2026-12-28
+
+- 新增 EscapeControl 并对 std 后端 msg/属性值转义 CR/LF 等控制字符（#351）；hlog 后端 8 个 Ctx* 写路径同步转义（#352）
+
+关联问题单：logx#351、logx#352。
+
 ## [v0.19.3] — 2026-12-28
 
 - fix: FormatWithTraceID 零实参走 sprintf 单源，修复 hlog printf 伪影（#346）
