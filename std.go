@@ -219,8 +219,12 @@ func (l *stdLogger) log(level Level, ctx context.Context, msg string, keysAndVal
 			}
 		}
 	}
+	// logx#351：msg 与 kv 渲染面统一转义控制字符——用户可控的 CR/LF 不得把
+	// 一条事件伪造成多条带真实时间戳/级别前缀的物理行（日志注入，CWE-117）。
+	// prefix（时间戳/级别/service/trace）不动；不含控制字符的输入逐字节不变。
+	msg = EscapeControl(msg)
 	if kvStr != "" {
-		stdWriter.Printf("%s %s %s", prefix, msg, kvStr)
+		stdWriter.Printf("%s %s %s", prefix, msg, EscapeControl(kvStr))
 	} else {
 		stdWriter.Printf("%s %s", prefix, msg)
 	}
@@ -271,7 +275,9 @@ func (l *stdLogger) logf(level Level, ctx context.Context, format string, args .
 	// logx#341：与 slog 后端共用 sprintf 助手（零实参短路语义），printf
 	// 语义单一真源——此前无条件 fmt.Sprintf 对零实参残缺 format 追加
 	// "%!(NOVERB)"，两内置后端输出分叉。
-	msg := sprintf(format, args...)
+	// logx#351：格式化产物先去尾部换行（标准库 log.Output 自行补一个），
+	// 再转义控制字符——与结构化路径同口径，一条事件恒一个物理行。
+	msg := EscapeControl(strings.TrimSuffix(sprintf(format, args...), "\n"))
 	// printf 路径同样携带持久属性（#77）：此前 logf 不合并 l.Attrs——同一
 	// logger 上 Info 带 request_id、Infof 不带，字段面按方法族分裂，依赖
 	// 持久属性做审计/追踪的调用方在 printf 路径静默丢字段。
@@ -288,7 +294,7 @@ func (l *stdLogger) logf(level Level, ctx context.Context, format string, args .
 		attrs = a2
 	}
 	if kvStr := formatAttrsGrouped(attrs, l.attrPrefixes, l.groupPrefix()); kvStr != "" {
-		stdWriter.Printf("%s %s %s", prefix, msg, kvStr)
+		stdWriter.Printf("%s %s %s", prefix, msg, EscapeControl(kvStr))
 		return
 	}
 	stdWriter.Printf("%s %s", prefix, msg)
