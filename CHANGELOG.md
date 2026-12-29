@@ -2,6 +2,12 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [v0.20.1] — 2026-12-30
+
+- EscapeControl 按 rune 扫描，C1 控制字符与 U+2028/U+2029 一并转义（#359）
+
+关联问题单：logx#359。
+
 ## [hlog/v0.3.2] — 2026-12-28
 
 - 新增 EscapeControl 并对 std 后端 msg/属性值转义 CR/LF 等控制字符（#351）；hlog 后端 8 个 Ctx* 写路径同步转义（#352）
