@@ -2,6 +2,18 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [hlog/v0.3.3] — 2026-12-31
+
+- trace_id 纳入 emitf 控制字符转义面，std 与 hlog 同口径（#365）
+
+关联问题单：logx#365。
+
+## [v0.20.2] — 2026-12-31
+
+- trace_id 纳入 emitf 控制字符转义面，std 与 hlog 同口径（#365）
+
+关联问题单：logx#365。
+
 ## [v0.20.1] — 2026-12-30
 
 - EscapeControl 按 rune 扫描，C1 控制字符与 U+2028/U+2029 一并转义（#359）
