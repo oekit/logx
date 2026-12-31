@@ -275,7 +275,11 @@ func (l *hlogLogger) emitf(ctx context.Context, level logx.Level, render func(ct
 	ctx = logx.CtxOrBackground(ctx) // #97：nil ctx 统一兜底
 	hlogMu.RLock()
 	defer hlogMu.RUnlock() // #96：读 hertz 全局级别与 SetLevel 的写互斥
-	render(ctx, logx.ExtractTrace(ctx))
+	// logx#365：trace_id 同样进入控制字符转义面——原样插入 [trace=%s] 可被
+	// 含换行的 trace 值伪造成多条物理行（与 #352 同威胁模型）。在唯一入口
+	// 统一转义，覆盖结构化 4 路径与 printf 4 路径（printf 侧整串
+	// EscapeControl 对已转义结果幂等）。
+	render(ctx, logx.EscapeControl(logx.ExtractTrace(ctx)))
 }
 
 // 结构化风格方法（绑定 ctx 时自动提取 trace_id）

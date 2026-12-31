@@ -169,11 +169,15 @@ func (l *stdLogger) WithGroup(name string) Logger {
 // buildPrefix 构造 std 后端的行前缀（#165）：log/logf 此前各持一份相同的
 // 「毫秒时间戳 + 级别名 + service 前缀 + trace 分支」5 行构造，trace 提取
 // 口径调整时要改两处。收敛到此共用。
+//
+// trace_id 过 EscapeControl（logx#365）：其值常来自入站请求头，含换行/C1/
+// 行分隔符时原样拼进前缀可伪造带真实时间戳与级别前缀的假日志行（与 msg/kv
+// 的 #351/#352/#359 同威胁模型）。
 func (l *stdLogger) buildPrefix(ctx context.Context, level Level) string {
 	ts := time.Now().Format("2006-01-02 15:04:05.000")
 	levelStr := LevelString(level)
 	if traceID := ExtractTrace(ctx); traceID != "" {
-		return fmt.Sprintf("%s [%s] [trace=%s] %s", ts, levelStr, traceID, l.Prefix())
+		return fmt.Sprintf("%s [%s] [trace=%s] %s", ts, levelStr, EscapeControl(traceID), l.Prefix())
 	}
 	return fmt.Sprintf("%s [%s] %s", ts, levelStr, l.Prefix())
 }
@@ -221,7 +225,8 @@ func (l *stdLogger) log(level Level, ctx context.Context, msg string, keysAndVal
 	}
 	// logx#351：msg 与 kv 渲染面统一转义控制字符——用户可控的 CR/LF 不得把
 	// 一条事件伪造成多条带真实时间戳/级别前缀的物理行（日志注入，CWE-117）。
-	// prefix（时间戳/级别/service/trace）不动；不含控制字符的输入逐字节不变。
+	// prefix 的时间戳/级别/service 不做转义；trace_id 已在 buildPrefix 内
+	// EscapeControl（logx#365）。不含控制字符的输入逐字节不变。
 	msg = EscapeControl(msg)
 	if kvStr != "" {
 		stdWriter.Printf("%s %s %s", prefix, msg, EscapeControl(kvStr))
