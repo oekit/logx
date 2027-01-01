@@ -2,6 +2,10 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [hertzlog/v0.2.2] — 2027-01-01
+
+- 上游依赖升级：go.uber.org/multierr v1.10.0 → v1.11.0、golang.org/x/sys v0.30.0 → v0.51.0、mattn/go-colorable v0.1.14 → v0.1.16、mattn/go-isatty v0.0.20 → v0.0.24；api-lifecycle 清单补单源口径书引用；无 API 变更
+
 ## [sink/v0.1.5] — 2027-01-01
 
 - RotatingSink / WithMaxBackups / WithMaxAge godoc：零值 = 全保留（磁盘占用无界）与生产推荐组合（#308 #309）；api-lifecycle 清单补单源口径书引用；无 API 变更
