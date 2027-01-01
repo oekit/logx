@@ -2,6 +2,14 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [kitexlog/v0.1.15] — 2027-01-01
+
+- 依赖地板对齐：logx v0.20.1 → v0.20.2（同 train 跟版，无 API 变更）
+
+## [hlog/v0.3.4] — 2027-01-01
+
+- 依赖地板对齐：logx v0.20.1 → v0.20.2（同 train 跟版，无 API 变更）
+
 ## [hlog/v0.3.3] — 2026-12-31
 
 - trace_id 纳入 emitf 控制字符转义面，std 与 hlog 同口径（#365）
