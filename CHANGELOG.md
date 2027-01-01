@@ -2,6 +2,10 @@
 
 由 ekit v0.34.0（git.enjoye.top/enjoydream/ekit，冻结维护）拆分而来。所有 notable 变更记录如下。
 
+## [sink/v0.1.5] — 2027-01-01
+
+- RotatingSink / WithMaxBackups / WithMaxAge godoc：零值 = 全保留（磁盘占用无界）与生产推荐组合（#308 #309）；api-lifecycle 清单补单源口径书引用；无 API 变更
+
 ## [kitexlog/v0.1.16] — 2027-01-01
 
 - 上游依赖升级：cloudwego/kitex v0.16.4 → v0.17.0（#364）；无 API 变更
